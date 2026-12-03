@@ -23,6 +23,8 @@ service-account*.json
 !*.md
 # Repo tooling (e.g. scripts/secret-scan.sh); gitleaks scans these too.
 !scripts/*.sh
+# The credentials-handling package (code only; it never contains secrets).
+!internal/secrets/
 *.key
 *.pem
 *.p12

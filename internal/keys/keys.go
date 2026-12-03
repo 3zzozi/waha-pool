@@ -70,6 +70,7 @@ type Keys struct {
 	metadata     [Size]byte
 	chunkerSeed  [Size]byte
 	smallFileKey [Size]byte
+	secrets      [Size]byte
 }
 
 func (*Keys) String() string   { return "Keys[redacted]" }
@@ -88,6 +89,7 @@ func Derive(master MasterKey) (*Keys, error) {
 		{"metadata", &k.metadata},
 		{"chunker-seed", &k.chunkerSeed},
 		{"small-file", &k.smallFileKey},
+		{"secrets", &k.secrets},
 	} {
 		out, err := hkdf.Key(sha256.New, master[:], nil, infoPrefix+d.info, Size)
 		if err != nil {
@@ -133,6 +135,10 @@ func (k *Keys) ShardName(id ChunkID, index int) string {
 
 // MetadataKey returns the key used to encrypt metadata snapshots.
 func (k *Keys) MetadataKey() [Size]byte { return k.metadata }
+
+// SecretsKey returns the key for the encrypted local credentials file (used
+// when the OS keyring is unavailable).
+func (k *Keys) SecretsKey() [Size]byte { return k.secrets }
 
 // ChunkerSeed returns the secret seed for the content-defined chunker's
 // polynomial. Keeping it secret prevents chunk-boundary fingerprinting.

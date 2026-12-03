@@ -25,6 +25,9 @@ type Options struct {
 	Capacity int64
 	// SkipQuotaEnforcement for providers where the test can't fill the quota.
 	SkipQuotaEnforcement bool
+	// QuotaGranularity is the precision of the provider's usage figure
+	// (e.g. 1 MiB for providers that report whole MiB); 0 means exact.
+	QuotaGranularity int64
 }
 
 // Run runs the suite. newProvider must return a fresh, empty provider.
@@ -163,8 +166,8 @@ func Run(t *testing.T, newProvider func(t *testing.T) providers.Provider, opt Op
 		must(t, p.Put(ctx, "q1", bytes.NewReader(random(5000)), 5000))
 		after, err := p.Quota(ctx)
 		must(t, err)
-		if after.Used-before.Used != 5000 {
-			t.Fatalf("used grew by %d, want 5000", after.Used-before.Used)
+		if grew := after.Used - before.Used; grew < 5000-opt.QuotaGranularity || grew > 5000+opt.QuotaGranularity {
+			t.Fatalf("used grew by %d, want 5000 (±%d)", grew, opt.QuotaGranularity)
 		}
 		if opt.Capacity <= 0 || opt.SkipQuotaEnforcement {
 			return

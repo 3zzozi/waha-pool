@@ -29,7 +29,16 @@ go test -run='^$' -fuzz=FuzzParseRecoveryKey -fuzztime=60s ./internal/keys
 go test -run='^$' -fuzz=FuzzOpen -fuzztime=60s ./internal/snapshot
 ```
 
-New provider adapters must pass the conformance suite in `internal/providers/providertest`.
+New provider adapters must pass the conformance suite in `internal/providers/providertest`, against an `httptest` fake of the provider's API in CI.
+
+### Live tests (optional, never in CI)
+
+To check an adapter against your own real account:
+
+1. Copy `.env.example` to `~/Library/Application Support/waha-pool/live-test.env` (macOS) or `~/.config/waha-pool/live-test.env` (Linux). The file must be **outside** the repository. Fill in only the providers you have, then run `chmod 600` on it.
+2. Run `scripts/live-test.sh gdrive` (or `b2`, `koofr`, or no argument for all configured providers).
+
+Live tests use throwaway folders or prefixes and delete them afterwards. The Google test opens your browser once and caches the token next to the env file (`WAHA_LIVE_DIR`). Never paste credentials into issues, pull requests or chats.
 
 All scripts quote their paths and work from directories that contain spaces. Please keep it that way.
 

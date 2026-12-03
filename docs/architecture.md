@@ -23,6 +23,10 @@ One Go binary, `waha`, provides the CLI, the background daemon, the WebDAV serve
 | `internal/snapshot` | Encrypted metadata snapshot format, control-object names | Phase 2 ✓ |
 | `internal/flock` | One writer process per pool | Phase 2 ✓ |
 | `internal/engine` | Runs a pool: files, repair, GC, snapshots, recovery, status | Phase 2 ✓ |
+| `internal/providers/{gdrive,b2,koofr}` | Real adapters (REST, no SDKs) | Phase 3 ✓ |
+| `internal/providers/httpx` | Shared HTTP client, error mapping, Retry-After, secret redaction | Phase 3 ✓ |
+| `internal/oauth`, `internal/browser` | Loopback OAuth with PKCE and state; opening the browser | Phase 3 ✓ |
+| `internal/secrets` | OS keyring with an encrypted-file fallback | Phase 3 ✓ |
 | `internal/service`, `daemon`, `ui`, `webdav` | | *planned* |
 
 ## Data pipeline
@@ -116,6 +120,15 @@ A shard can be verified on its own, without keys (`erasure.VerifyShard`), which 
 `providers.Provider` has `Put`, ranged `Get`, `Delete` (idempotent), `List` (Go iterator), `Stat`, `Quota`, `HealthCheck` and `Capabilities` (max object size, rate limits, concurrency, transfer caps, whether API calls count as activity, documented inactivity window). Every object name is validated: lowercase `[a-z0-9._-]`, no separators.
 
 `providertest.Run` is the conformance suite that every adapter must pass. `mem` and `localdir` pass it today. `localdir` writes to a temp file, fsyncs it and renames it into place, so crashes never leave partial objects.
+
+## Provider adapters
+
+Each adapter talks to the provider's official REST API with `net/http`. That keeps the binary small and pure Go. The facts each adapter relies on (endpoints, scopes, limits) were taken from official docs and are dated in [providers.md](providers.md). Common behavior:
+- **Errors** are mapped to the shared sentinel errors (`ErrNotFound`, `ErrQuotaExceeded`, `ErrUnauthorized`, `RateLimitError` with `Retry-After`, `ErrUnavailable`). The resilient wrapper and the health tracker then treat every provider the same way.
+- **Uploads** are buffered (shards are a few MiB), so they can be checksummed and retried. Drive uses a resumable session above 5 MB. B2 sends a SHA-1 that B2 verifies.
+- **Idempotency:** Put replaces an existing object. Drive updates the file in place. B2 uploads a new version and deletes the old ones. Koofr uses overwrite=true and autorename=false.
+- **Eventual consistency:** Drive allows duplicate names, so the adapter keeps a name→id index, serializes folder creation, and removes stale duplicates (keeping the newest) when it loads the index.
+- **Secrets** (OAuth refresh tokens, B2 keys, Koofr app passwords) are stored with `internal/secrets`: the OS keyring, or an XChaCha20-Poly1305-encrypted file (mode 0600) keyed from the master key. Error messages pass through a redactor that removes anything that looks like a token, key or password.
 
 ## Placement and capacity
 

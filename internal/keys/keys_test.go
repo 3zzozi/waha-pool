@@ -183,7 +183,7 @@ func TestDerivedKeysAreDistinctAndDeterministic(t *testing.T) {
 	seen := map[[Size]byte]string{}
 	for name, v := range map[string][Size]byte{
 		"dedup": a.dedup, "chunkEnc": a.chunkEnc, "shardName": a.shardName,
-		"metadata": a.metadata, "chunkerSeed": a.chunkerSeed, "smallFile": a.smallFileKey,
+		"metadata": a.metadata, "chunkerSeed": a.chunkerSeed, "smallFile": a.smallFileKey, "secrets": a.secrets,
 	} {
 		if prev, ok := seen[v]; ok {
 			t.Fatalf("%s and %s are equal", name, prev)

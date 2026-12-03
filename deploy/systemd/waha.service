@@ -1,0 +1,17 @@
+# Waha Pool daemon: systemd user service.
+# Installed by `waha init` to ~/.config/systemd/user/waha.service.
+[Unit]
+Description=Waha Pool daemon (multi-cloud storage pooling with redundancy and encryption)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart="/usr/local/bin/waha" daemon
+Restart=on-failure
+RestartSec=30
+NoNewPrivileges=true
+UMask=0077
+
+[Install]
+WantedBy=default.target

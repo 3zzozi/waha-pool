@@ -30,7 +30,10 @@ One Go binary, `waha`, provides the CLI, the background daemon, the WebDAV serve
 | `internal/providers/httpx` | Shared HTTP client, error mapping, Retry-After, secret redaction | Phase 3 ✓ |
 | `internal/oauth`, `internal/browser` | Loopback OAuth with PKCE and state; opening the browser | Phase 3 ✓ |
 | `internal/secrets` | OS keyring with an encrypted-file fallback | Phase 3 ✓ |
-| `internal/service`, `daemon`, `ui`, `webdav` | | *planned* |
+| `internal/daemon` | Scheduler: light checks, scrubs, repair, GC, snapshots, rebalance, alert rules | Phase 5 ✓ |
+| `internal/alert` | Alert dedup and reminders; desktop, webhook and SMTP notifiers | Phase 5 ✓ |
+| `internal/svcinstall` | systemd user unit, LaunchAgent and Windows scheduled task | Phase 5 ✓ |
+| `internal/service`, `ui`, `webdav` | | *planned* |
 
 ## Data pipeline
 
@@ -172,6 +175,46 @@ Every provider holds three small **control objects**: the key envelope (`waha-en
 4. Open the pool. Providers that the pool knew about but that aren't configured are reported. `RemoveProvider` plus `Repair` rebuild their data elsewhere.
 
 **What recovery guarantees:** every file is readable as long as no more than m of the providers holding its data are missing. Shards are spread over k+m of the providers, which is often fewer than all of them. So the honest statement is "all but any m providers", not "any k providers". Files written after the last snapshot are not in the restored metadata. Their shards are cleaned up by GC. A snapshot is taken after every write, so this window is small.
+
+## Daemon, health checks and keepalive
+
+`waha daemon` (`internal/daemon`) runs these jobs one at a time, with each interval randomly shifted by ±10%:
+
+| Job | Default interval | What it does |
+|---|---|---|
+| `light-check:<provider>` | daily | Refreshes the token through an authorized call, reads the quota and lists the app folder. This is the **keepalive**: minimal, real activity. |
+| `scrub:<provider>` | monthly | Downloads and verifies a random sample of that provider's shards (2%, at least 20) and queues damage for repair. It then writes, reads back and deletes a 32-byte heartbeat object, and runs repair. |
+| `repair` | 15 min | Works through the repair queue. |
+| `gc` | daily | Garbage collection (respects the 6-hour grace period). |
+| `snapshot` | daily | Encrypted metadata snapshot. A snapshot is also taken after every write. |
+| `rebalance` | weekly | Evens out load across providers (at most 500 shard moves). |
+| `alerts` | 15 min | Evaluates the alert rules. Also runs after every job. |
+
+- **Catch-up.** Each job's next run time is stored in the database. If the machine was off, every overdue job runs **once** at startup, oldest first. New jobs are spread over their first hour instead of all running at once.
+- **Shutdown.** SIGINT or SIGTERM cancels the running job, which stays due for the next start.
+- **Failures.** A failed job retries within about an hour, never in a tight loop.
+
+**Honesty about keepalive.** The daemon never generates fake traffic and never tries to look like a human. Whether API calls count as account activity is documented for few providers, so the alert rules handle the rest:
+
+**Alert rules** (`daemon.Rules`). Each alert has a stable key, is stored once, is repeated while unresolved (critical daily, warning every 3 days, info weekly), and resolves itself when the condition clears:
+- `auth:<id>` (critical): the token expired or was revoked. Reconnect.
+- `failing:<id>` (warning): two or more consecutive failures (provider state is degraded).
+- `dead:<id>` (critical): the provider has been failing for days, and its data is being rebuilt elsewhere.
+- `quota:<id>` (warning): 90% full.
+- `login:<id>` (info, then warning in the last 7 days): for providers whose inactivity rules may only count interactive logins (Google, OneDrive, Koofr, pCloud, Dropbox, Filen), sent **30 days before** the documented window ends. The window is counted from the last web login you confirmed (`waha provider confirm-login`) or from when the provider was added.
+- `inactive:<id>`: for providers where API activity counts but no call has succeeded for nearly the whole window.
+- `data-at-risk` (critical): some chunks currently have fewer than k readable shards.
+- `snapshot` (warning): the metadata backup is failing.
+- `redundancy` (warning): too few providers for the chosen profile.
+
+**Notifiers** (`internal/alert`):
+- **Desktop notifications** use osascript, PowerShell or notify-send. The text goes through environment variables, never into a script.
+- **Webhooks** must be https, or http to localhost. They receive JSON with no secrets.
+- **SMTP** uses implicit TLS on port 465 or requires STARTTLS. It refuses to send the password in plaintext except to localhost. CR and LF are stripped from headers.
+
+**Running as a service** (`internal/svcinstall`, reference files in `deploy/`): a systemd user unit, a macOS LaunchAgent, or a Windows scheduled task at logon. All need no admin rights and restart on failure.
+
+**Unattended unlock** (*Phase 6*). The daemon needs the pool key without you typing a passphrase. `waha init` will store the master key in the OS keyring, which is protected by your login. On systems without a keyring, it will read the passphrase from a file you point to, readable only by you.
 
 ## Status
 

@@ -112,4 +112,30 @@ CREATE TABLE pending_deletes (
 	PRIMARY KEY (provider_id, name)
 );
 `,
+	// 2: alerts, scheduled job runs, confirmed web logins
+	`
+ALTER TABLE providers ADD COLUMN login_confirmed_at INTEGER NOT NULL DEFAULT 0;
+
+CREATE TABLE alerts (
+	key         TEXT PRIMARY KEY,
+	severity    TEXT NOT NULL,
+	title       TEXT NOT NULL,
+	message     TEXT NOT NULL,
+	provider_id TEXT NOT NULL DEFAULT '',
+	first_at    INTEGER NOT NULL,
+	last_at     INTEGER NOT NULL,
+	notified_at INTEGER NOT NULL DEFAULT 0,
+	resolved_at INTEGER NOT NULL DEFAULT 0,
+	count       INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE job_runs (
+	name       TEXT PRIMARY KEY,
+	last_start INTEGER NOT NULL DEFAULT 0,
+	last_end   INTEGER NOT NULL DEFAULT 0,
+	last_ok    INTEGER NOT NULL DEFAULT 0,
+	last_error TEXT NOT NULL DEFAULT '',
+	next_at    INTEGER NOT NULL DEFAULT 0
+);
+`,
 }

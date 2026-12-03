@@ -109,6 +109,7 @@ type Engine struct {
 	status      map[string]health.Status
 	persistedAt map[string]time.Time
 	blocked     map[string]time.Time
+	authFailed  map[string]bool // last failure was an authorization error
 }
 
 type identity struct {
@@ -241,7 +242,7 @@ func start(ctx context.Context, opts Options, lock *flock.Lock, st *store.Store,
 	e := &Engine{
 		opts: opts, store: st, lock: lock, keys: k, env: env, poolID: env.PoolID,
 		provs: map[string]*tracked{}, status: map[string]health.Status{},
-		persistedAt: map[string]time.Time{}, blocked: map[string]time.Time{},
+		persistedAt: map[string]time.Time{}, blocked: map[string]time.Time{}, authFailed: map[string]bool{},
 	}
 	for _, p := range opts.Providers {
 		if _, dup := e.provs[p.ID()]; dup {
@@ -437,6 +438,12 @@ func (e *Engine) observe(id string, err error) {
 	old := e.status[id]
 	ns, changed := e.opts.Health.Observe(old, err, now)
 	e.status[id] = ns
+	switch health.Classify(err) {
+	case health.Success, health.Full:
+		e.authFailed[id] = false
+	case health.Failure:
+		e.authFailed[id] = errors.Is(err, providers.ErrUnauthorized)
+	}
 	persist := changed || now.Sub(e.persistedAt[id]) > time.Minute
 	if persist {
 		e.persistedAt[id] = now

@@ -229,6 +229,7 @@ func (s *Server) Handler() http.Handler {
 	api("DELETE /api/v1/providers/{id}", false, func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return ok(), s.svc.RemoveProvider(r.Context(), r.PathValue("id"))
 	})
+	api("POST /api/v1/providers/{id}/reconnect", false, s.startReconnect)
 	api("POST /api/v1/providers/{id}/confirm-login", false, func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return ok(), s.svc.ConfirmLogin(r.PathValue("id"))
 	})
@@ -493,6 +494,38 @@ func (s *Server) startConnect(_ http.ResponseWriter, r *http.Request) (any, erro
 		}
 	}()
 	return map[string]string{"job": id}, nil
+}
+
+// startReconnect renews a provider's credentials in the background.
+func (s *Server) startReconnect(_ http.ResponseWriter, r *http.Request) (any, error) {
+	var in struct{ Fields map[string]string }
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	id := r.PathValue("id")
+	jobID := service.RandomToken(8)
+	job := &connectJob{Status: "pending"}
+	s.mu.Lock()
+	s.jobs[jobID] = job
+	s.mu.Unlock()
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
+		defer cancel()
+		err := s.svc.ReconnectProvider(ctx, id, in.Fields, func(u string) {
+			s.mu.Lock()
+			job.AuthURL = u
+			s.mu.Unlock()
+		})
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if err != nil {
+			job.Status, job.Error = "error", err.Error()
+			return
+		}
+		job.Status = "done"
+		job.Provider, _ = json.Marshal(map[string]string{"id": id})
+	}()
+	return map[string]string{"job": jobID}, nil
 }
 
 func (s *Server) connectStatus(_ http.ResponseWriter, r *http.Request) (any, error) {

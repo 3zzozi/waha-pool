@@ -1,10 +1,10 @@
 # Architecture
 
-> Updated through Phase 2. Anything marked *planned* is not implemented yet.
+> Updated through Phase 6. Anything marked *planned* is not implemented yet.
 
 ## Overview
 
-One Go binary, `waha`, provides the CLI, the background daemon, the WebDAV server and the web dashboard. Every action goes through a single service layer (`internal/service`, *planned*). The CLI, the daemon's local API and the dashboard are thin front ends over it, so each action has exactly one code path.
+One Go binary, `waha`, provides the CLI, the background daemon, the WebDAV server and the web dashboard. Every action goes through a single service layer (`internal/service`). The CLI, the daemon's local API and the dashboard are thin front ends over it, so each action has exactly one code path.
 
 | Package | Role | Status |
 |---|---|---|
@@ -33,7 +33,13 @@ One Go binary, `waha`, provides the CLI, the background daemon, the WebDAV serve
 | `internal/daemon` | Scheduler: light checks, scrubs, repair, GC, snapshots, rebalance, alert rules | Phase 5 ✓ |
 | `internal/alert` | Alert dedup and reminders; desktop, webhook and SMTP notifiers | Phase 5 ✓ |
 | `internal/svcinstall` | systemd user unit, LaunchAgent and Windows scheduled task | Phase 5 ✓ |
-| `internal/service`, `ui`, `webdav` | | *planned* |
+| `internal/config`, `internal/registry` | Config file (YAML, 0600), provider catalog and connect logic | Phase 6 ✓ |
+| `internal/service` | The one service layer: setup, recovery, unlock, files, providers, settings, status | Phase 6 ✓ |
+| `internal/api` | Local HTTP API (loopback only) for the CLI and the dashboard | Phase 6 ✓ |
+| `internal/webdav` | WebDAV server on 127.0.0.1 with a random password | Phase 6 ✓ |
+| `internal/i18n` | English and Arabic strings, shared by the CLI and the dashboard | Phase 6 ✓ |
+| `internal/ui` | Built-in web dashboard (embedded HTML, CSS and vanilla JS) | Phase 6 ✓ |
+| `cmd/waha` | The CLI; talks to the running daemon, or runs the service in-process | Phase 6 ✓ |
 
 ## Data pipeline
 
@@ -214,7 +220,32 @@ Every provider holds three small **control objects**: the key envelope (`waha-en
 
 **Running as a service** (`internal/svcinstall`, reference files in `deploy/`): a systemd user unit, a macOS LaunchAgent, or a Windows scheduled task at logon. All need no admin rights and restart on failure.
 
-**Unattended unlock** (*Phase 6*). The daemon needs the pool key without you typing a passphrase. `waha init` will store the master key in the OS keyring, which is protected by your login. On systems without a keyring, it will read the passphrase from a file you point to, readable only by you.
+**Unattended unlock.** The daemon needs the pool key without you typing a passphrase. Setup stores the master key in the OS keyring (macOS Keychain, Windows Credential Manager, Secret Service on Linux), which is protected by your login. On systems without a keyring, set `WAHA_PASSPHRASE_FILE` to a file readable only by you. Otherwise the daemon starts locked, and `waha unlock` or the dashboard unlocks it.
+
+## Local API and dashboard
+
+`waha daemon` (and `waha ui` when no daemon runs) serves one HTTP API on **127.0.0.1 only**; it refuses to listen on any other address. The CLI and the dashboard are both clients of it, so every action has one code path (`internal/service`).
+
+- **Host check.** Requests whose `Host` header isn't `127.0.0.1`, `localhost` or `[::1]` with the right port are refused, which blocks DNS-rebinding attacks.
+- **CLI auth.** A random bearer token in the runtime file (`daemon.json`, mode 0600, in the config dir). Only the CLI can use `/api/v1/local/*`, the endpoints that read or write files on your disk.
+- **Browser auth.** `waha ui` prints and opens a one-time sign-in link (valid 2 minutes). It sets an `HttpOnly`, `SameSite=Strict` session cookie. Every state-changing request must also carry the session's CSRF token (`X-CSRF-Token`), which the page reads from a `<meta>` tag.
+- **Headers.** A strict Content-Security-Policy (`default-src 'none'; script-src 'self'; style-src 'self'`, no inline scripts or styles, `frame-ancestors 'none'`), `nosniff`, `no-referrer`, `X-Frame-Options: DENY`, `no-store`.
+
+The **dashboard** (`internal/ui`) is one HTML shell plus `app.js` and `app.css`, embedded with `go:embed`. There is no Node, no build step, no CDN and no third-party script. The script builds the page with DOM calls and `textContent` only; it never parses HTML from strings (a test enforces this). Views:
+- **Setup wizard:** passphrase → recovery key (shown once) → providers (with step-by-step guides) → redundancy choice with live capacity → done. Also *recover an existing pool*.
+- **Overview:** raw vs usable capacity, savings, profile, repairs, last backup, alerts with plain-language explanations, provider cards.
+- **Providers:** state, quota, bytes stored, last success, next scrub, activity policy; reconnect, confirm web login, remove (drains data elsewhere first).
+- **Files:** browse, search, upload (button or drag and drop), download, rename, new folder, delete.
+- **Activity:** alerts (including resolved), the schedule, recent health events, run a scrub or repair now.
+- **Settings:** redundancy profile, compression, schedule, notifications (the SMTP password is write-only), language.
+
+**Languages.** English and Arabic. Arabic switches the page to right-to-left; the CSS uses logical properties (`margin-inline-start`, etc.), so one stylesheet serves both directions. Sizes are wrapped in Unicode isolates so "2.9 GiB" reads correctly inside Arabic text. A test checks that every string the script uses exists in both languages.
+
+**Manual preview for contributors:** `WAHA_UI_PREVIEW_DIR=/some/empty/dir go test ./internal/ui -run TestPreview -timeout 0 -v` runs the dashboard on a throwaway pool with secrets in memory (nothing touches your keyring) and prints a sign-in link.
+
+## WebDAV
+
+`waha serve webdav` (also started by the daemon) mounts the pool as a network drive at `http://127.0.0.1:<port>/`, user `waha` and a random password printed at start. It listens on loopback only, checks the `Host` header and discards OS junk files (`.DS_Store`, `._*`, `Thumbs.db`, `desktop.ini`). Writes are buffered to a private temp file, then stored through the normal pipeline when the file is closed.
 
 ## Status
 

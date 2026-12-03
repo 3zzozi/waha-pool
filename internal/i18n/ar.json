@@ -152,6 +152,7 @@
   "activity.none": "لا شيء هنا بعد.",
   "activity.resolved": "تمت معالجته",
   "activity.jobs": "الجدول",
+  "activity.nojobs": "لا يوجد جدول للمهام الخلفية بعد. يظهر أثناء تشغيل الخدمة الخلفية (waha daemon).",
   "activity.job.next": "التالي {0}",
   "activity.job.last": "الأخير {0}",
   "activity.explain": "ماذا يعني هذا",

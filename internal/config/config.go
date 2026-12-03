@@ -58,9 +58,9 @@ func PathsIn(dir, cache string) Paths {
 
 // Provider is one connected account. Settings hold non-secret values only.
 type Provider struct {
-	ID       string            `yaml:"id"`
-	Type     string            `yaml:"type"`
-	Settings map[string]string `yaml:"settings,omitempty"`
+	ID       string            `yaml:"id" json:"id"`
+	Type     string            `yaml:"type" json:"type"`
+	Settings map[string]string `yaml:"settings,omitempty" json:"settings,omitempty"`
 }
 
 // Ack records the user's typed acknowledgment of a risk.

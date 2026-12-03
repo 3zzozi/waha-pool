@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="{{.Lang}}" dir="{{.Dir}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf-token" content="{{.CSRF}}">
+<meta name="color-scheme" content="light dark">
+<title>{{.Title}}</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">{{.Skip}}</a>
+<header class="top">
+  <a class="brand" href="#/overview" aria-label="{{.Title}}">
+    <img src="/static/icon.svg" alt="" width="28" height="28">
+    <span><strong>{{.Title}}</strong><small>{{.Tagline}}</small></span>
+  </a>
+  <nav id="nav" aria-label="Main" hidden></nav>
+  <div class="top-actions">
+    <button type="button" id="theme" class="ghost" aria-label="Light or dark theme">◐</button>
+    <button type="button" id="lang" class="ghost"></button>
+  </div>
+</header>
+<main id="main" tabindex="-1">
+  <p class="muted">{{.Loading}}</p>
+</main>
+<div id="live" class="sr-only" role="status" aria-live="polite"></div>
+<footer class="foot"><span>Waha Pool {{.Version}}</span> · <a href="https://github.com/3zzozi/waha-pool" rel="noopener noreferrer" target="_blank">github.com/3zzozi/waha-pool</a></footer>
+</body>
+</html>

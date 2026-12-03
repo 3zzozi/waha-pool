@@ -706,7 +706,7 @@ func (s *Service) List(dir string) ([]Entry, error) {
 	}
 	prefix := strings.TrimSuffix(clean, "/") + "/"
 	dirs := map[string]*Entry{}
-	var out []Entry
+	out := []Entry{}
 	for _, f := range files {
 		rest := strings.TrimPrefix(f.Path, prefix)
 		if i := strings.IndexByte(rest, '/'); i >= 0 {
@@ -750,7 +750,7 @@ func (s *Service) Search(q string, limit int) ([]Entry, error) {
 		return nil, err
 	}
 	q = strings.ToLower(q)
-	var out []Entry
+	out := []Entry{}
 	for _, f := range files {
 		name := path.Base(f.Path)
 		if name != DirMarker && strings.Contains(strings.ToLower(name), q) {

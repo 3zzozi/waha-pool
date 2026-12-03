@@ -4,7 +4,7 @@
 
 Waha Pool (واحة, "oasis") combines the storage of several cloud accounts you already have into one storage space. Every file is split into chunks, compressed, encrypted on your machine and erasure-coded across providers, so losing a whole provider loses no data. After a one-time setup, a small background daemon checks provider health, repairs missing pieces and alerts you when something needs your attention.
 
-> **Status: pre-alpha (Phase 6 of 7).** The data pipeline, metadata, repair and recovery work. Adapters exist for Google Drive, Backblaze B2, Koofr, OneDrive, Dropbox, pCloud, Box and MEGA (via MEGAcmd), plus experimental Filen. They are tested against fakes of each API, but not yet against live accounts. The CLI, setup wizard, maintenance daemon and WebDAV work; the web dashboard is in progress. Don't store data you care about in it yet. See [Roadmap](#roadmap).
+> **Status: pre-alpha (Phase 6 of 7).** The data pipeline, metadata, repair and recovery work. Adapters exist for Google Drive, Backblaze B2, Koofr, OneDrive, Dropbox, pCloud, Box and MEGA (via MEGAcmd), plus experimental Filen. They are tested against fakes of each API, but not yet against live accounts. The CLI, setup wizard, maintenance daemon, WebDAV and the web dashboard work. Don't store data you care about in it yet. See [Roadmap](#roadmap).
 
 ## What it is and isn't
 
@@ -33,8 +33,10 @@ Supported, through official APIs and tools only: Google Drive, Backblaze B2, Koo
 
 ## Quick start
 
+Prefer a browser? `waha ui` opens the built-in dashboard (English or Arabic) with the same setup wizard, your files, provider health and settings. It runs on 127.0.0.1 only.
+
 ```bash
-waha init                      # one-time setup wizard
+waha init                      # one-time setup wizard (or: waha ui)
 waha put ~/Documents --to /docs
 waha status                    # honest raw vs usable capacity, health, alerts
 waha get /docs ~/Restore/
@@ -61,8 +63,8 @@ Contributors: please run `scripts/install-hooks.sh` once to enable the secret-sc
 3. First real adapters: Google Drive, Backblaze B2, Koofr ✓
 4. Remaining adapters ✓
 5. Health checks, scrub, keepalive, alerts, daemon ✓
-6. CLI, setup wizard, WebDAV, built-in web dashboard (English and Arabic) ← *next*
-7. Docs, compliance write-up, hardening, release
+6. CLI, setup wizard, WebDAV, built-in web dashboard (English and Arabic) ✓
+7. Docs, compliance write-up, hardening, release ← *next*
 
 ## Limitations
 

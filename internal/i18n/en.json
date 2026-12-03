@@ -152,6 +152,7 @@
   "activity.none": "Nothing here yet.",
   "activity.resolved": "Resolved",
   "activity.jobs": "Schedule",
+  "activity.nojobs": "No background schedule yet. It appears while the background service runs (waha daemon).",
   "activity.job.next": "next {0}",
   "activity.job.last": "last {0}",
   "activity.explain": "What this means",

@@ -21,6 +21,8 @@ service-account*.json
 # names (e.g. session token handling); gitleaks still scans their contents.
 !*.go
 !*.md
+# Repo tooling (e.g. scripts/secret-scan.sh); gitleaks scans these too.
+!scripts/*.sh
 *.key
 *.pem
 *.p12

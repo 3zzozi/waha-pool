@@ -1,0 +1,60 @@
+# Waha Pool example configuration. PLACEHOLDER VALUES ONLY.
+#
+# You normally never edit this by hand: `waha init` (or the dashboard's setup
+# wizard) writes the real config to your user config directory, e.g.
+#   macOS:   ~/Library/Application Support/waha-pool/config.yaml
+#   Linux:   ~/.config/waha-pool/config.yaml
+#   Windows: %AppData%\waha-pool\config.yaml
+# Secrets (tokens, keys, passwords) are NEVER stored here. They go in the OS
+# keyring. The schema below is a draft and may change before 1.0.
+
+version: 1
+
+pool:
+  # max-capacity (survives 1 provider loss), balanced (2), safe (3)
+  redundancy_profile: balanced
+  compression:
+    level: 3          # zstd level; "fast" mode uses level 1
+    mode: adaptive    # adaptive | always | never
+  chunk_size:
+    min: 4MiB
+    avg: 6MiB
+    max: 8MiB
+
+providers:
+  - id: gdrive-1
+    type: gdrive
+    # Credentials are referenced by keyring entry name, not stored here.
+    keyring_ref: waha-pool/gdrive-1
+  - id: b2-1
+    type: b2
+    bucket: your-bucket-name
+    endpoint: https://s3.your-region.backblazeb2.com
+    keyring_ref: waha-pool/b2-1
+
+# Set automatically, only after a typed confirmation in `waha add`.
+# multi_account_acknowledged:
+#   - provider: gdrive
+#     acknowledged_at: "2026-01-01T00:00:00Z"
+
+schedule:
+  light_check: daily
+  scrub: monthly
+  scrub_sample_percent: 2
+  scrub_min_shards: 20
+
+alerts:
+  desktop: true
+  webhook_url: ""     # e.g. https://hooks.example.com/your-webhook
+  smtp:
+    enabled: false
+    host: smtp.example.com
+    port: 587
+    from: waha@example.com
+    to: you@example.com
+    keyring_ref: waha-pool/smtp
+
+ui:
+  listen: 127.0.0.1:8737
+  open_browser: true
+  language: en        # en | ar

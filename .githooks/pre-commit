@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Waha Pool pre-commit hook: blocks commits that contain secrets.
+# Installed with: scripts/install-hooks.sh (sets core.hooksPath=.githooks)
+set -euo pipefail
+
+ROOT="$(git rev-parse --show-toplevel)"
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks is not installed, so secrets cannot be checked." >&2
+  echo "Install it (macOS: brew install gitleaks; others: https://github.com/gitleaks/gitleaks#installing)" >&2
+  echo "and commit again. To bypass in an emergency: git commit --no-verify (CI will still scan)." >&2
+  exit 1
+fi
+
+# Refuse files that should never be committed, even if .gitignore was bypassed
+# with `git add -f`.
+blocked='(^|/)(\.env($|\.)|client_secret[^/]*\.json$|credentials[^/]*\.json$|[^/]*\.(key|pem|p12|pfx|db|sqlite3?)$|live-test[^/]*\.env$)'
+staged="$(git diff --cached --name-only --diff-filter=ACMR)"
+if [ -n "$staged" ]; then
+  bad="$(printf '%s\n' "$staged" | grep -E "$blocked" | grep -vE '(^|/)\.env\.example$' || true)"
+  if [ -n "$bad" ]; then
+    echo "pre-commit: refusing to commit files that look like secrets or local data:" >&2
+    printf '%s\n' "$bad" | sed 's/^/  /' >&2
+    echo "Unstage them with: git restore --staged <file>" >&2
+    exit 1
+  fi
+fi
+
+exec gitleaks git --staged --redact --no-banner --config "$ROOT/.gitleaks.toml" "$ROOT"

@@ -1,0 +1,51 @@
+# gitleaks configuration for Waha Pool.
+# Extends the built-in ruleset and adds rules for the providers this project
+# talks to. Do not add allowlist entries for real secrets: rotate them instead.
+
+title = "waha-pool"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "google-oauth-client-secret"
+description = "Google OAuth client secret"
+regex = '''GOCSPX-[A-Za-z0-9_\-]{20,}'''
+keywords = ["gocspx"]
+
+[[rules]]
+id = "google-oauth-refresh-token"
+description = "Google OAuth refresh token"
+regex = '''1//0[A-Za-z0-9_\-]{30,}'''
+keywords = ["1//0"]
+
+[[rules]]
+id = "backblaze-b2-application-key"
+description = "Backblaze B2 application key"
+regex = '''(?i)(?:b2|backblaze)[\w\-]{0,20}[\s'"]*[:=][\s'"]*(K[0-9a-zA-Z+/]{30})'''
+secretGroup = 1
+keywords = ["b2", "backblaze"]
+
+[[rules]]
+id = "waha-recovery-key"
+description = "Waha Pool recovery key"
+regex = '''WAHA-RK1-[A-Z2-7]{4}(?:-[A-Z2-7]{4}){12,}'''
+keywords = ["waha-rk1"]
+
+[[rules]]
+id = "generic-provider-secret-assignment"
+description = "Provider client secret / app key assigned a literal value"
+regex = '''(?i)(?:client_secret|app_secret|application_key|refresh_token|access_token|app_key)["']?\s*[:=]\s*["']([A-Za-z0-9_\-+/=.]{16,})["']'''
+secretGroup = 1
+entropy = 3.5
+keywords = ["client_secret", "app_secret", "application_key", "refresh_token", "access_token", "app_key"]
+
+[allowlist]
+description = "Placeholders in example files and docs"
+regexes = [
+  '''(?i)(?:your|example|placeholder|changeme|replace[-_]?me|xxx+)[\w\-]*''',
+  '''<[A-Z0-9_\-]+>''',
+]
+paths = [
+  '''go\.sum$''',
+]

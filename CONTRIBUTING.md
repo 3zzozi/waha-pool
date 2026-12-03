@@ -1,0 +1,36 @@
+# Contributing to Waha Pool
+
+Thanks for helping. Waha Pool stores other people's data, so correctness and security come before features.
+
+## Setup
+
+1. Install Go (version in `go.mod`) and [gitleaks](https://github.com/gitleaks/gitleaks#installing).
+2. Clone the repo and run `scripts/install-hooks.sh` once. It enables the secret-scanning pre-commit hook.
+3. Optional: install [golangci-lint](https://golangci-lint.run/) v2.
+
+No Node, npm or CGO is needed. The web dashboard is plain HTML, CSS and a little JavaScript embedded with `go:embed`.
+
+## Before you open a pull request
+
+```bash
+go vet ./...
+go test ./...
+golangci-lint run ./...
+scripts/secret-scan.sh
+```
+
+All scripts quote their paths and work from directories that contain spaces. Please keep it that way.
+
+## Rules
+
+- **Never commit secrets** (client IDs, client secrets, tokens, keys, recovery keys, real config files) in code, tests, fixtures or commit messages. If you commit one by accident, rotate it with the provider immediately. Removing it from git is not enough.
+- **CI must never call real provider APIs.** Provider tests use the in-memory, local-directory or fault-injecting fake providers, or `httptest` servers. Live tests go behind the `live` build tag and read credentials from environment variables only (see `.env.example`).
+- **Official APIs and SDKs only.** No scraping, no unofficial endpoints, nothing that evades provider limits or detection.
+- **No custom cryptography.** Use `golang.org/x/crypto` and the standard library.
+- **Pure Go.** New dependencies must build with `CGO_ENABLED=0`. Check the license (Apache-2.0-compatible) and record new provider SDKs in `docs/compliance.md`.
+- User-facing strings in the dashboard go in the translation files (English and Arabic).
+- Keep docs in sync with code in the same pull request.
+
+## Commit messages
+
+Use short imperative subjects, e.g. `pipeline: add zstd sampling for incompressible chunks`.

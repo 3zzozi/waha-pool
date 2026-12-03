@@ -1,0 +1,109 @@
+# Waha Pool .gitignore
+# Written before the first commit. Secrets and local data must never reach git.
+# Runtime config, tokens and the metadata DB live outside the repo
+# (os.UserConfigDir()/waha-pool); these rules are a second line of defense.
+
+# --- Secrets and credentials -------------------------------------------------
+.env
+.env.*
+!.env.example
+*.env
+!*.env.example
+client_secret*.json
+credentials*.json
+service-account*.json
+*credential*
+!docs/**/*credential*.md
+*secret*
+!docs/**/*secret*.md
+*token*
+# Go and Markdown sources may legitimately have "token" or "secret" in their
+# names (e.g. session token handling); gitleaks still scans their contents.
+!*.go
+!*.md
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.kdbx
+*.gpg
+*.asc
+keyfile*
+*.keyfile
+id_rsa*
+id_ed25519*
+.netrc
+.htpasswd
+recovery-key*
+*recovery*.txt
+live-test*.env
+rclone.conf
+
+# --- Local config (only the *.example.* versions are tracked) ---------------
+config.yaml
+config.yml
+config.json
+config.toml
+config.local.*
+*.local.yaml
+*.local.yml
+!config.example.yaml
+
+# --- Local databases and state ----------------------------------------------
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+*.lock
+/data/
+/cache/
+/.cache/
+/state/
+/tmp/
+/temp/
+/pool/
+/shards/
+/testdata-local/
+
+# --- Logs --------------------------------------------------------------------
+*.log
+logs/
+
+# --- Build outputs -------------------------------------------------------------
+/bin/
+/dist/
+/build/
+/waha
+/waha.exe
+*.exe
+*.test
+*.out
+*.prof
+coverage.*
+cover.out
+/vendor/
+
+# --- Fuzzing corpora generated locally (seed corpora under testdata/ are kept)
+/**/testdata/fuzz/**/cache/
+
+# --- Editors and OS ---------------------------------------------------------
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# --- Claude Code local settings ---------------------------------------------
+.claude/settings.local.json

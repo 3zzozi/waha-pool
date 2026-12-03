@@ -1,0 +1,49 @@
+version: 2
+project_name: waha-pool
+
+before:
+  hooks:
+    - go mod tidy
+    - go test -count=1 ./...
+
+builds:
+  - id: waha
+    main: ./cmd/waha
+    binary: waha
+    env:
+      - CGO_ENABLED=0 # single static binary; see docs/architecture.md
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X github.com/3zzozi/waha-pool/internal/version.Version={{.Version}}
+      - -X github.com/3zzozi/waha-pool/internal/version.Commit={{.Commit}}
+      - -X github.com/3zzozi/waha-pool/internal/version.Date={{.Date}}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: waha
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - LICENSE
+      - README.md
+      - SECURITY.md
+      - docs/*
+      - deploy/**/*
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  use: git
+  sort: asc
+  filters:
+    exclude: ["^docs:", "^test:", "^ci:"]
+
+release:
+  draft: true # reviewed by a human before publishing

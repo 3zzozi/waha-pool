@@ -180,9 +180,10 @@ func Seal(k *keys.Keys, c *compress.Compressor, id keys.ChunkID, plaintext []byt
 		StoredSize:  uint64(len(payload) + tagSize),
 		ID:          id,
 	}
-	if decision == compress.Compressed {
+	switch decision {
+	case compress.Compressed:
 		h.Compression = CompressionZstd
-	} else if decision == compress.SkippedBySample || decision == compress.SkippedByType || decision == compress.SkippedNoGain {
+	case compress.SkippedBySample, compress.SkippedByType, compress.SkippedNoGain:
 		h.Flags |= FlagIncompressible
 	}
 	if opt.Packed {

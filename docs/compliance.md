@@ -21,7 +21,25 @@
 
 Project license: Apache-2.0. Each dependency and provider SDK is listed here with its license and compatibility.
 
-| Module | License | Compatible | Checked |
+Modules linked into the `waha` binary:
+
+| Module | Used for | License | Compatible | Checked |
+|---|---|---|---|---|
+| github.com/spf13/cobra | CLI | Apache-2.0 | yes | 2026-12-03 |
+| github.com/spf13/pflag | CLI flags | BSD-3-Clause | yes | 2026-12-03 |
+| github.com/klauspost/compress | zstd | BSD-3-Clause (and Apache-2.0/MIT for vendored parts) | yes | 2026-12-03 |
+| github.com/klauspost/reedsolomon | erasure coding | MIT | yes | 2026-12-03 |
+| github.com/klauspost/cpuid/v2 | CPU feature detection for the above | MIT | yes | 2026-12-03 |
+| github.com/restic/chunker | content-defined chunking | BSD-2-Clause | yes | 2026-12-03 |
+| golang.org/x/crypto | Argon2id, XChaCha20-Poly1305, ChaCha20 | BSD-3-Clause | yes | 2026-12-03 |
+| golang.org/x/sync | errgroup | BSD-3-Clause | yes | 2026-12-03 |
+| golang.org/x/sys | free-disk-space syscalls | BSD-3-Clause | yes | 2026-12-03 |
+| golang.org/x/text | Unicode NFC for passphrases | BSD-3-Clause | yes | 2026-12-03 |
+
+Test-only (not in the binary):
+
+| Module | Used for | License | Notes |
 |---|---|---|---|
-| github.com/spf13/cobra | Apache-2.0 | yes | 2026-12-03 |
-| github.com/spf13/pflag | BSD-3-Clause | yes | 2026-12-03 |
+| pgregory.net/rapid | property-based tests | MPL-2.0 | Only linked into test binaries, never distributed. Compatible with Apache-2.0 for this use. |
+
+List the modules actually linked into a build with `go version -m <binary>`.

@@ -19,6 +19,17 @@ golangci-lint run ./...
 scripts/secret-scan.sh
 ```
 
+Fuzz targets live next to the parsers they test. `go test` runs their seed corpus. To fuzz for real, run one target at a time:
+
+```bash
+go test -run='^$' -fuzz=FuzzParseHeader -fuzztime=60s ./internal/chunk
+go test -run='^$' -fuzz=FuzzOpen -fuzztime=60s ./internal/chunk
+go test -run='^$' -fuzz=FuzzParseShardHeader -fuzztime=60s ./internal/erasure
+go test -run='^$' -fuzz=FuzzParseRecoveryKey -fuzztime=60s ./internal/keys
+```
+
+New provider adapters must pass the conformance suite in `internal/providers/providertest`.
+
 All scripts quote their paths and work from directories that contain spaces. Please keep it that way.
 
 ## Rules

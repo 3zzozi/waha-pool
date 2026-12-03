@@ -4,7 +4,7 @@
 
 Waha Pool (واحة, "oasis") combines the storage of several cloud accounts you already have into one storage space. Every file is split into chunks, compressed, encrypted on your machine and erasure-coded across providers, so losing a whole provider loses no data. After a one-time setup, a small background daemon checks provider health, repairs missing pieces and alerts you when something needs your attention.
 
-> **Status: pre-alpha (Phase 0 of 7).** Only the project skeleton exists. Don't store data you care about in it yet. See [Roadmap](#roadmap).
+> **Status: pre-alpha (Phase 1 of 7).** The core data pipeline (chunking, compression, encryption, erasure coding) works and is tested, but there's no usable CLI yet. Don't store data you care about in it yet. See [Roadmap](#roadmap).
 
 ## What it is and isn't
 
@@ -53,9 +53,9 @@ Contributors: please run `scripts/install-hooks.sh` once to enable the secret-sc
 
 ## Roadmap
 
-0. Repo hygiene, secret scanning, CI ← *current*
-1. Core pipeline: chunking, compression, encryption, erasure coding
-2. Metadata, placement, repair, recovery, chaos tests
+0. Repo hygiene, secret scanning, CI ✓
+1. Core pipeline: chunking, compression, encryption, erasure coding ✓
+2. Metadata, placement, repair, recovery, chaos tests ← *next*
 3. First real adapters: Google Drive, Backblaze B2, Koofr
 4. Remaining adapters
 5. Health checks, scrub, keepalive, alerts, daemon

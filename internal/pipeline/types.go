@@ -22,6 +22,7 @@ type ChunkRef struct {
 	SealedSize int64
 	Digest     [32]byte // SHA-256 of the sealed chunk
 	K, M       int
+	Gen        int // layout generation; bumped when a chunk is re-encoded
 	Compressed bool
 	Packed     bool
 	Shards     []ShardRef
@@ -116,12 +117,14 @@ type Stats struct {
 	ChunksRaw         int   // stored uncompressed (incompressible)
 }
 
-// ReadReport lists shards that could not be used during a read, so they can
-// be queued for repair.
+// ReadReport lists shards that could not be used during a read.
 type ReadReport struct {
-	Missing []int // shard indexes that could not be fetched
-	Corrupt []int // shard indexes that failed verification
+	Missing     []int // the provider says the shard does not exist
+	Corrupt     []int // fetched but failed verification
+	Unreachable []int // the provider could not be reached (or is marked dead)
 }
 
-// Damaged reports whether any shard needs repair.
+// Damaged reports whether any shard is known to need repair. Unreachable
+// shards are not counted: the provider may come back, and provider-level
+// health decides when to rebuild them.
 func (r ReadReport) Damaged() bool { return len(r.Missing)+len(r.Corrupt) > 0 }

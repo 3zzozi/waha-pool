@@ -35,6 +35,14 @@ Modules linked into the `waha` binary:
 | golang.org/x/sync | errgroup | BSD-3-Clause | yes | 2026-12-03 |
 | golang.org/x/sys | free-disk-space syscalls | BSD-3-Clause | yes | 2026-12-03 |
 | golang.org/x/text | Unicode NFC for passphrases | BSD-3-Clause | yes | 2026-12-03 |
+| golang.org/x/time | token-bucket rate limiter | BSD-3-Clause | yes | 2026-12-03 |
+| modernc.org/sqlite | metadata database (pure Go, no CGO) | BSD-3-Clause | yes | 2026-12-03 |
+| modernc.org/libc, mathutil, memory | runtime for modernc.org/sqlite | BSD-3-Clause | yes | 2026-12-03 |
+| github.com/dustin/go-humanize | dependency of modernc.org/sqlite | MIT | yes | 2026-12-03 |
+| github.com/google/uuid | dependency of modernc.org/libc | BSD-3-Clause | yes | 2026-12-03 |
+| github.com/mattn/go-isatty | dependency of modernc.org/libc | MIT | yes | 2026-12-03 |
+| github.com/ncruces/go-strftime | dependency of modernc.org/libc | MIT | yes | 2026-12-03 |
+| github.com/remyoudompheng/bigfft | dependency of modernc.org/mathutil | BSD-3-Clause | yes | 2026-12-03 |
 
 Test-only (not in the binary):
 

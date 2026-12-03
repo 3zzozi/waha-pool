@@ -26,6 +26,7 @@ go test -run='^$' -fuzz=FuzzParseHeader -fuzztime=60s ./internal/chunk
 go test -run='^$' -fuzz=FuzzOpen -fuzztime=60s ./internal/chunk
 go test -run='^$' -fuzz=FuzzParseShardHeader -fuzztime=60s ./internal/erasure
 go test -run='^$' -fuzz=FuzzParseRecoveryKey -fuzztime=60s ./internal/keys
+go test -run='^$' -fuzz=FuzzOpen -fuzztime=60s ./internal/snapshot
 ```
 
 New provider adapters must pass the conformance suite in `internal/providers/providertest`.

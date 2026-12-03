@@ -1,6 +1,6 @@
 # Architecture
 
-> Updated through Phase 1. Anything marked *planned* is not implemented yet.
+> Updated through Phase 2. Anything marked *planned* is not implemented yet.
 
 ## Overview
 
@@ -14,8 +14,16 @@ One Go binary, `waha`, provides the CLI, the background daemon, the WebDAV serve
 | `internal/chunker` | Content-defined chunking (Rabin, secret polynomial) | Phase 1 ✓ |
 | `internal/erasure` | Reed-Solomon shards with self-describing headers | Phase 1 ✓ |
 | `internal/providers` | Adapter interface, conformance suite, `mem` and `localdir` providers | Phase 1 ✓ |
-| `internal/pipeline` | Write and read paths, packing, dedup, placement, verification | Phase 1 ✓ |
-| `internal/store`, `placement`, `health`, `service`, `daemon`, `ui`, `webdav` | | *planned* |
+| `internal/pipeline` | Write and read paths, packing, dedup, verification, layout upload | Phase 1–2 ✓ |
+| `internal/store` | SQLite metadata (WAL), implements `pipeline.Index` | Phase 2 ✓ |
+| `internal/placement` | Capacity math (water-filling), profile → k, greedy placement | Phase 2 ✓ |
+| `internal/health` | Provider states with hysteresis | Phase 2 ✓ |
+| `internal/providers/resilient` | Retries, backoff with jitter, Retry-After, rate limit, concurrency cap | Phase 2 ✓ |
+| `internal/providers/faulty` | Fault-injecting provider for chaos tests | Phase 2 ✓ |
+| `internal/snapshot` | Encrypted metadata snapshot format, control-object names | Phase 2 ✓ |
+| `internal/flock` | One writer process per pool | Phase 2 ✓ |
+| `internal/engine` | Runs a pool: files, repair, GC, snapshots, recovery, status | Phase 2 ✓ |
+| `internal/service`, `daemon`, `ui`, `webdav` | | *planned* |
 
 ## Data pipeline
 
@@ -111,13 +119,52 @@ A shard can be verified on its own, without keys (`erasure.VerifyShard`), which 
 
 ## Placement and capacity
 
-**Phase 1 (current):** each chunk's k+m shards go to k+m different failure domains, in an order rotated by the chunk id. The remaining domains are fallbacks if an upload fails (quota full, too large, error). Two accounts at the same provider share one failure domain.
+Each chunk's k+m shards go to k+m different **failure domains**. Two accounts at the same provider count as one domain.
 
-**Phase 2 (*planned*):** capacity-aware placement. Because providers differ in size, usable capacity is computed by water-filling: the largest per-provider load X such that Σ min(capacityᵢ, X) ≥ (k+m)·X. Profiles fix the parity count m (`max-capacity` m=1, `balanced` m=2, `safe` m=3) and the optimizer picks k.
+**Capacity math** (`internal/placement`). Providers differ in size, so usable capacity is computed by water-filling: X is the largest number of stripes with Σ min(capacityᵢ, X) ≥ (k+m)·X, and the data that fits is k·X. Profiles fix the parity count m: `max-capacity` m=1, `balanced` m=2 (default), `safe` m=3. The engine then picks the k (up to 8) that maximizes usable space for the current providers. With too few providers it lowers m and says so. Each provider keeps a safety reserve (2% of its total, at least 64 MiB, at most 1 GiB), because some quotas are shared with mail or photos. A test pins the README's numbers: with the nine free tiers (92 GB raw), usable space is ~72, ~57 and ~45 GB for the three profiles.
 
-## Metadata (*planned, Phase 2*)
+**Placement.** `placement.Greedy` puts each chunk's shards on the domains with the most free space. That is what reaches the water-filling bound. Near-equal domains are spread by a hash of the chunk id. Read-only, dead and draining providers get no new shards. After an upload failure, a provider is skipped for 10 minutes. If a shard upload fails, the next domain is tried. If no spare domain is left, the same provider is retried a few times, which covers eventually consistent services where a fresh object isn't visible yet. If the write still can't be placed, the engine re-plans the layout without the failing providers (k shrinks, m stays) and retries the batch, reusing every chunk that was already stored.
 
-SQLite in WAL mode via a pure-Go driver, stored in the user's config directory (never in the repo). It implements `pipeline.Index`. Shards are uploaded and verified before metadata is committed, and a garbage collector removes orphaned shards. Encrypted snapshots of the metadata go to every provider.
+## Metadata
+
+SQLite in WAL mode via the pure-Go `modernc.org/sqlite` driver, at `os.UserConfigDir()/waha-pool/meta.db` (never in the repo). Tables: `files`, `extents`, `chunks` (with layout k, m and generation), `shards`, `small_files`, `providers` (health and quota), `health_events`, `repair_queue`, `pending_deletes` and `meta`. Migrations are versioned and append-only. A lock file stops two processes from writing the same pool.
+
+**Atomic writes.** Shards are uploaded and verified, then the chunk is recorded, and only after the whole batch succeeds are the files committed in one transaction. A crash at any point leaves either the old state or the new one. Files reference chunks through a foreign key without cascade, so a chunk that a file uses can never be deleted.
+
+## Reliability
+
+- **Retries** (`providers/resilient`). Every provider call goes through a token-bucket rate limiter and a concurrency cap, both taken from the adapter's documented limits. Transient errors (503, timeouts, network errors, 429) are retried with exponential backoff and full jitter. A `Retry-After` is honored up to 15 minutes. Permanent errors (not found, quota, auth, too large) are not retried.
+- **Health** (`internal/health`). Each provider is `healthy`, `degraded`, `read-only` or `dead`. Two failures in a row make it degraded. Only 72 hours of continuous failure (at least 6 failed calls with no success in between) make it dead, so short outages never trigger a full rebuild. Two successes in a row bring it back. Read-only is set when the provider is full and cleared when a quota reading shows free space again. Every call updates the tracker, and state changes are written to `health_events`.
+- **Reads** go to healthy providers first, fetch data shards before parity, and skip dead providers.
+
+## Repair, rebalancing and garbage collection
+
+- **Repair queue.** Missing or corrupt shards found by reads or scrubs are queued automatically. When a provider becomes dead, or is being removed, all of its shards are queued. `Engine.Repair` fetches the chunk and rebuilds each bad shard from the others, in place or on a free failure domain. If no free domain is left (providers were lost for good), the chunk is **re-encoded** with the current layout under a new shard-name generation. The new layout replaces the old one in a single transaction. Failed repairs back off exponentially.
+- **Adding a provider.** `AddProvider` connects it, writes the control objects and includes it in placement. `Rebalance` then moves shards, copied as-is and verified, from the providers that are fullest relative to their size to the emptiest. It never puts two shards of one chunk in the same domain and never overshoots.
+- **Removing a provider.** `RemoveProvider` marks it draining and queues its shards. `Repair` moves them. `FinishRemoval` deletes Waha's leftover objects from the account and forgets it. This also works for an account that is already gone.
+- **Scrub.** `Engine.Scrub` downloads and fully verifies a sample of chunks and queues any damage. The monthly schedule is part of Phase 5.
+- **GC.** `Engine.GC` removes chunks that no file references, deletes queued shard objects, and deletes unrecorded shard objects left behind by crashes. Anything newer than the grace period (6 hours) is left alone, so in-progress writes are safe. Control objects are never touched.
+
+## Snapshots and recovery
+
+Every provider holds three small **control objects**: the key envelope (`waha-envelope.v1`, which holds no plaintext secret), the provider's identity in the pool (`waha-identity.v1`), and the newest three **metadata snapshots** (`waha-snapshot-<seq>.v1`). A snapshot is a `VACUUM INTO` copy of the database, compressed with zstd and encrypted with XChaCha20-Poly1305 under the metadata subkey. The pool id and header are bound in as associated data. A snapshot is uploaded after every write batch and delete.
+
+`engine.Recover` works on a fresh machine with only the passphrase (or recovery key) and the provider accounts:
+1. Read the envelope from any provider and unlock it.
+2. Map each configured account to its pool id through its identity object, even if it was added under a different name.
+3. Restore the newest snapshot that decrypts.
+4. Open the pool. Providers that the pool knew about but that aren't configured are reported. `RemoveProvider` plus `Repair` rebuild their data elsewhere.
+
+**What recovery guarantees:** every file is readable as long as no more than m of the providers holding its data are missing. Shards are spread over k+m of the providers, which is often fewer than all of them. So the honest statement is "all but any m providers", not "any k providers". Files written after the last snapshot are not in the restored metadata. Their shards are cleaned up by GC. A snapshot is taken after every write, so this window is small.
+
+## Status
+
+`Engine.Status` reports:
+- **raw capacity**: what the accounts say, including space used by other things;
+- **usable total and free**: water-filling with the current k+m, after safety reserves, in data bytes before compression;
+- **compression and dedup savings measured on the data actually stored**, and an estimate of free space if future data compresses the same way (labeled as an estimate);
+- per-provider state, quota, bytes stored by Waha, last error and last success;
+- the repair queue length and the time of the last snapshot.
 
 ## Performance
 

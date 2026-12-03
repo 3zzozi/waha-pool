@@ -181,3 +181,20 @@ func (e *Engine) moveOneShard(ctx context.Context, pool interface {
 	}
 	return false, nil
 }
+
+// ReplaceProvider swaps in a freshly built adapter for an existing provider
+// (after the user reconnects it with new credentials). Its data stays.
+func (e *Engine) ReplaceProvider(p providers.Provider) error {
+	if _, ok := e.provider(p.ID()); !ok {
+		return fmt.Errorf("unknown provider %q", p.ID())
+	}
+	t := &tracked{Provider: resilient.Wrap(p, e.opts.Retry), e: e}
+	e.mu.Lock()
+	e.provs[p.ID()] = t
+	e.dirty = true
+	e.mu.Unlock()
+	e.hmu.Lock()
+	e.authFailed[p.ID()] = false
+	e.hmu.Unlock()
+	return nil
+}

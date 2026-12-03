@@ -32,6 +32,9 @@ import (
 // Available reports whether this build includes the Filen adapter.
 const Available = true
 
+// BuildHintText is empty when Filen is compiled in.
+func BuildHintText() string { return "" }
+
 // TermsWarning must be shown, and explicitly accepted, before enabling Filen.
 const TermsWarning = `Filen support is EXPERIMENTAL and off by default.
 Filen's Terms of Service (last updated 2023-12-03) say you will not access the

@@ -6,6 +6,9 @@ package engine
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -131,37 +134,52 @@ func Init(ctx context.Context, opts Options, passphrase []byte, kdf keys.KDFPara
 	if err != nil {
 		return nil, keys.RecoveryKey{}, err
 	}
+	e, err := InitWithEnvelope(ctx, opts, env, master)
+	return e, rk, err
+}
+
+// InitWithEnvelope creates a pool from keys made earlier with
+// keys.NewEnvelope (the setup wizard creates them first, so provider
+// credentials can be stored encrypted before the pool exists).
+func InitWithEnvelope(ctx context.Context, opts Options, env *keys.Envelope, master keys.MasterKey) (*Engine, error) {
+	opts.defaults()
+	if _, err := os.Stat(opts.DBPath); err == nil {
+		return nil, fmt.Errorf("a pool already exists at %s", opts.DBPath)
+	}
+	if len(opts.Providers) == 0 {
+		return nil, errors.New("add at least one provider before creating a pool")
+	}
 	lock, st, err := openStore(opts)
 	if err != nil {
-		return nil, keys.RecoveryKey{}, err
+		return nil, err
 	}
 	envJSON, err := json.Marshal(env)
 	if err != nil {
-		return nil, keys.RecoveryKey{}, errors.Join(err, closeAll(lock, st))
+		return nil, errors.Join(err, closeAll(lock, st))
 	}
 	for k, v := range map[string]string{"pool_id": env.PoolID, "envelope": string(envJSON), "profile": string(opts.Profile)} {
 		if err := st.SetMeta(k, v); err != nil {
-			return nil, keys.RecoveryKey{}, errors.Join(err, closeAll(lock, st))
+			return nil, errors.Join(err, closeAll(lock, st))
 		}
 	}
 	e, err := start(ctx, opts, lock, st, env, master)
 	if err != nil {
 		_ = os.Remove(opts.DBPath)
-		return nil, keys.RecoveryKey{}, err
+		return nil, err
 	}
 	for _, t := range e.providerList() {
 		if err := e.writeControlObjects(ctx, t); err != nil {
 			_ = e.Close()
 			_ = removeDB(opts.DBPath)
-			return nil, keys.RecoveryKey{}, fmt.Errorf("writing pool metadata to %s: %w", t.ID(), err)
+			return nil, fmt.Errorf("writing pool metadata to %s: %w", t.ID(), err)
 		}
 	}
 	if _, err := e.Snapshot(ctx); err != nil {
 		_ = e.Close()
 		_ = removeDB(opts.DBPath)
-		return nil, keys.RecoveryKey{}, err
+		return nil, err
 	}
-	return e, rk, nil
+	return e, nil
 }
 
 // Open opens an existing pool.
@@ -238,6 +256,17 @@ func start(ctx context.Context, opts Options, lock *flock.Lock, st *store.Store,
 	}
 	if id, ok, _ := st.Meta("pool_id"); ok && id != env.PoolID {
 		return nil, errors.Join(errors.New("metadata belongs to a different pool"), closeAll(lock, st))
+	}
+	// A key check catches a wrong master key (e.g. a stale keyring entry)
+	// before anything is written with it.
+	mk := k.MetadataKey()
+	check := hex.EncodeToString(keyCheck(mk[:]))
+	if stored, ok, _ := st.Meta("key_check"); ok && stored != check {
+		return nil, errors.Join(keys.ErrWrongSecret, closeAll(lock, st))
+	} else if !ok {
+		if err := st.SetMeta("key_check", check); err != nil {
+			return nil, errors.Join(err, closeAll(lock, st))
+		}
 	}
 	e := &Engine{
 		opts: opts, store: st, lock: lock, keys: k, env: env, poolID: env.PoolID,
@@ -515,6 +544,18 @@ func (e *Engine) ensureControlObjects(ctx context.Context, t *tracked) error {
 		return e.writeControlObjects(ctx, t)
 	}
 	return errors.Join(err1, err2)
+}
+
+func keyCheck(key []byte) []byte {
+	m := hmac.New(sha256.New, key)
+	m.Write([]byte("waha-pool/v1/key-check"))
+	return m.Sum(nil)[:16]
+}
+
+// UnlockWithMasterKey returns an Unlocker for a master key kept in the OS
+// keyring (unattended daemon). A wrong key is rejected by the key check.
+func UnlockWithMasterKey(m keys.MasterKey) Unlocker {
+	return func(*keys.Envelope) (keys.MasterKey, error) { return m, nil }
 }
 
 func cmpStr(a, b string) int {

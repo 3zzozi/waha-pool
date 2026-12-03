@@ -232,3 +232,30 @@ func (e *Engine) afterWrite(ctx context.Context) error {
 	}
 	return nil
 }
+
+// Rename moves a file, or a whole directory (every file under it).
+func (e *Engine) Rename(ctx context.Context, from, to string) (int, error) {
+	f, err := CleanPath(from)
+	if err != nil {
+		return 0, err
+	}
+	t, err := CleanPath(to)
+	if err != nil {
+		return 0, err
+	}
+	if t == f || strings.HasPrefix(t, f+"/") {
+		return 0, fmt.Errorf("cannot move %s into itself", f)
+	}
+	_, isFile, err := e.store.File(f)
+	if err != nil {
+		return 0, err
+	}
+	n, err := e.store.RenamePath(f, t, !isFile)
+	if err != nil {
+		return n, err
+	}
+	if n == 0 {
+		return 0, fmt.Errorf("%s: %w", f, fs.ErrNotExist)
+	}
+	return n, e.afterWrite(ctx)
+}

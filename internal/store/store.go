@@ -859,3 +859,47 @@ func tNs(t time.Time) int64 {
 	}
 	return t.UnixNano()
 }
+
+// RenamePath renames a file, or every file under a directory prefix when
+// dir is true, atomically. It fails if a target path already exists.
+func (s *Store) RenamePath(from, to string, dir bool) (int, error) {
+	n := 0
+	err := s.tx(context.Background(), func(tx *sql.Tx) error {
+		type pair struct{ old, new string }
+		var moves []pair
+		if dir {
+			rows, err := tx.Query(`SELECT path FROM files WHERE substr(path, 1, ?) = ?`, len(from)+1, from+"/")
+			if err != nil {
+				return err
+			}
+			for rows.Next() {
+				var p string
+				if err := rows.Scan(&p); err != nil {
+					_ = rows.Close()
+					return err
+				}
+				moves = append(moves, pair{p, to + strings.TrimPrefix(p, from)})
+			}
+			_ = rows.Close()
+		} else {
+			moves = []pair{{from, to}}
+		}
+		for _, m := range moves {
+			var exists int
+			if err := tx.QueryRow(`SELECT count(*) FROM files WHERE path = ?`, m.new).Scan(&exists); err != nil {
+				return err
+			}
+			if exists > 0 {
+				return fmt.Errorf("store: %s already exists", m.new)
+			}
+			res, err := tx.Exec(`UPDATE files SET path = ?, updated_at = ? WHERE path = ?`, m.new, s.nowNs(), m.old)
+			if err != nil {
+				return err
+			}
+			c, _ := res.RowsAffected()
+			n += int(c)
+		}
+		return nil
+	})
+	return n, err
+}

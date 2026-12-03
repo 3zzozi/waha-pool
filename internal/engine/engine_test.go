@@ -386,10 +386,17 @@ func TestReadQueuesRepairAutomatically(t *testing.T) {
 	e, _ := r.init()
 	files := genFiles(8, 4, "y")
 	mustPut(t, e, files)
-	for _, name := range r.mems[2].Names() {
-		if shardName.MatchString(name) {
-			r.mems[2].Mutate(name, func(b []byte) []byte { b[len(b)-1] ^= 1; return b })
-		}
+	// Corrupt data shard 0 of every chunk: normal reads fetch data shards
+	// first, so they must notice (parity-only damage is the scrub's job).
+	byID := map[string]*mem.Provider{}
+	for _, m := range r.mems {
+		byID[m.ID()] = m
+	}
+	ids, _ := e.store.ChunkIDs()
+	for _, id := range ids {
+		ref, _, _ := e.store.Chunk(id)
+		sh := ref.Shards[0]
+		byID[sh.Provider].Mutate(sh.Name, func(b []byte) []byte { b[len(b)-1] ^= 1; return b })
 	}
 	checkAll(t, e, files) // reads still work…
 	if n, _ := e.store.RepairQueueLen(); n == 0 {
@@ -641,4 +648,26 @@ func TestAddProviderAndRebalance(t *testing.T) {
 	// Losing one provider (m=1) is still fine, including the new one.
 	r.faulty[0].Kill()
 	checkAll(t, e, files)
+}
+
+func TestMasterKeyUnlockAndKeyCheck(t *testing.T) {
+	r := newRig(t, 3)
+	env, master, _, err := keys.NewEnvelope(passphrase, fastKDF(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := InitWithEnvelope(context.Background(), r.opts, env, master)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = e.Close()
+	other, _ := keys.NewMasterKey()
+	if _, err := Open(context.Background(), r.opts, UnlockWithMasterKey(other)); !errors.Is(err, keys.ErrWrongSecret) {
+		t.Fatalf("wrong master key must be rejected: %v", err)
+	}
+	e2, err := Open(context.Background(), r.opts, UnlockWithMasterKey(master))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = e2.Close()
 }

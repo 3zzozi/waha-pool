@@ -4,7 +4,7 @@
 
 Waha Pool (واحة, "oasis") combines the storage of several cloud accounts you already have into one storage space. Every file is split into chunks, compressed, encrypted on your machine and erasure-coded across providers, so losing a whole provider loses no data. After a one-time setup, a small background daemon checks provider health, repairs missing pieces and alerts you when something needs your attention.
 
-> **Status: pre-alpha (Phase 5 of 7).** The data pipeline, metadata, repair and recovery work. Adapters exist for Google Drive, Backblaze B2, Koofr, OneDrive, Dropbox, pCloud, Box and MEGA (via MEGAcmd), plus experimental Filen. They are tested against fakes of each API, but not yet against live accounts. The maintenance daemon (health checks, scrubs, repair, alerts) works, but there is no CLI yet. Don't store data you care about in it yet. See [Roadmap](#roadmap).
+> **Status: pre-alpha (Phase 6 of 7).** The data pipeline, metadata, repair and recovery work. Adapters exist for Google Drive, Backblaze B2, Koofr, OneDrive, Dropbox, pCloud, Box and MEGA (via MEGAcmd), plus experimental Filen. They are tested against fakes of each API, but not yet against live accounts. The CLI, setup wizard, maintenance daemon and WebDAV work; the web dashboard is in progress. Don't store data you care about in it yet. See [Roadmap](#roadmap).
 
 ## What it is and isn't
 
@@ -33,13 +33,15 @@ Supported, through official APIs and tools only: Google Drive, Backblaze B2, Koo
 
 ## Quick start
 
-Not usable yet. When Phase 6 lands:
-
 ```bash
-waha init      # one-time setup wizard (or: waha ui for the browser version)
-waha put ./photos
-waha status
+waha init                      # one-time setup wizard
+waha put ~/Documents --to /docs
+waha status                    # honest raw vs usable capacity, health, alerts
+waha get /docs ~/Restore/
+waha serve webdav              # mount the pool as a drive (127.0.0.1 only)
 ```
+
+Other commands: `ls`, `rm`, `mv`, `mkdir`, `scrub`, `repair`, `doctor`, `add`, `rm-provider`, `provider confirm-login`, `recover`, `unlock`, `daemon`, `ui`, `service install|uninstall`. Add `--json` for scripts.
 
 ## Building
 

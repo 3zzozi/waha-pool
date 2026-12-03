@@ -24,6 +24,9 @@ One Go binary, `waha`, provides the CLI, the background daemon, the WebDAV serve
 | `internal/flock` | One writer process per pool | Phase 2 ✓ |
 | `internal/engine` | Runs a pool: files, repair, GC, snapshots, recovery, status | Phase 2 ✓ |
 | `internal/providers/{gdrive,b2,koofr}` | Real adapters (REST, no SDKs) | Phase 3 ✓ |
+| `internal/providers/{onedrive,dropbox,pcloud,box}` | Real adapters (REST, no SDKs) | Phase 4 ✓ |
+| `internal/providers/mega` | MEGA through the user's MEGAcmd install (subprocess) | Phase 4 ✓ |
+| `internal/providers/filen` | Experimental, official SDK, only with `-tags filen` | Phase 4 ✓ |
 | `internal/providers/httpx` | Shared HTTP client, error mapping, Retry-After, secret redaction | Phase 3 ✓ |
 | `internal/oauth`, `internal/browser` | Loopback OAuth with PKCE and state; opening the browser | Phase 3 ✓ |
 | `internal/secrets` | OS keyring with an encrypted-file fallback | Phase 3 ✓ |
@@ -187,7 +190,9 @@ Every provider holds three small **control objects**: the key envelope (`waha-en
 
 Releases are built with `CGO_ENABLED=0` for Linux, macOS and Windows (amd64 and arm64). Every dependency so far is pure Go. Any exception has to be documented here, with a fallback.
 
-Known risk: MEGA's official SDK is C++. How MEGA is supported without breaking the static binary will be decided in Phase 4 and recorded here.
+**Exceptions, decided in Phase 4:**
+- **MEGA** has no public REST API, and its SDK is C++. Waha Pool runs the user's installed **MEGAcmd** commands as subprocesses instead. Arguments are passed directly, never through a shell. Data goes through private temp files. The `waha` binary stays static, and MEGA works only where MEGAcmd is installed.
+- **Filen**'s official Go SDK is pure Go but large. It pulls in parts of rclone and about 30 other modules. It is compiled only with `-tags filen`, so release binaries don't carry it. CI builds, vets and vulnerability-checks that variant separately.
 
 ## Local data locations
 

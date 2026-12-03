@@ -4,7 +4,8 @@
 #   macOS:  ~/Library/Application Support/waha-pool/live-test.env
 #   Linux:  ~/.config/waha-pool/live-test.env
 # (or set WAHA_LIVE_ENV to another path). See .env.example for the variables.
-# Usage: scripts/live-test.sh [gdrive|b2|koofr ...]   (default: all configured)
+# Usage: scripts/live-test.sh [gdrive|b2|koofr|onedrive|dropbox|pcloud|box|mega ...]
+#        (default: all; providers without credentials are skipped)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -34,7 +35,7 @@ set -a
 set +a
 
 pkgs=()
-for p in "${@:-gdrive b2 koofr}"; do
+for p in "${@:-gdrive b2 koofr onedrive dropbox pcloud box mega}"; do
   for name in $p; do pkgs+=("./internal/providers/$name/"); done
 done
 cd "$ROOT"

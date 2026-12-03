@@ -7,12 +7,12 @@ Each provider section is written from the provider's **current official document
 | Google Drive | 15 GB (shared with Gmail, Photos) | `drive.file` (only files Waha Pool creates) | ✓ Phase 3 | not yet |
 | Backblaze B2 | 10 GB | application key restricted to one bucket | ✓ Phase 3 | not yet |
 | Koofr | 10 GB | application-specific password | ✓ Phase 3 | not yet |
-| MEGA | 20 GB | — | planned (Phase 4) | — |
-| pCloud | up to 10 GB | — | planned (Phase 4) | — |
-| Filen | 10 GB | — | planned (Phase 4) | — |
-| Box | 10 GB (small per-file limit) | — | planned (Phase 4) | — |
-| OneDrive | 5 GB | app folder | planned (Phase 4) | — |
-| Dropbox | 2 GB | app folder | planned (Phase 4) | — |
+| OneDrive | 5 GB | `Files.ReadWrite.AppFolder` (app folder only) | ✓ Phase 4 | not yet |
+| Dropbox | 2 GB | App folder app | ✓ Phase 4 | not yet |
+| pCloud | up to 10 GB | your own app (full access; Waha uses one folder) | ✓ Phase 4 | not yet |
+| Box | 10 GB (250 MB per file) | your own app (read/write; Waha uses one folder) | ✓ Phase 4 | not yet |
+| MEGA | 20 GB | MEGAcmd session (Waha never sees your password) | ✓ Phase 4, via MEGAcmd | not yet |
+| Filen | 10 GB (unverified) | SDK session (password used once) | **experimental**, `-tags filen`, off by default | not yet |
 
 \* For orientation only. These change, and your account may differ.
 
@@ -101,6 +101,129 @@ Excluded for now (no solid public API): Proton Drive, Sync.com, Icedrive.
 
 ---
 
-## Per-provider sections still to come (Phase 4)
+## OneDrive
 
-MEGA, pCloud, Filen, Box, OneDrive and Dropbox get the same structure: credentials, scope, where data goes, limits, quota and activity policy.
+*Docs checked 2026-12-03.*
+
+**Create your own app registration** (free, about 5 minutes):
+
+1. Sign in to the [Microsoft Entra admin center](https://entra.microsoft.com/) → **App registrations** → **New registration**. Microsoft's docs list an Azure account with a directory as a prerequisite. A personal Microsoft account normally gets a "Default Directory" automatically.
+2. Name it "waha-pool" and choose **Personal accounts only**.
+3. Under **Authentication → Add a platform → Mobile and desktop applications**, add the redirect URI `http://localhost`. Waha Pool uses a random port on it.
+4. Copy the **Application (client) ID**. No secret is needed: desktop apps are public clients and use PKCE.
+
+**Scope:** `Files.ReadWrite.AppFolder` plus `offline_access`. Waha Pool can only access `Apps/waha-pool` in your OneDrive, nothing else.
+
+**Uploads and deletes:**
+- Uploads up to 10 MiB are a single request. Larger ones use an upload session (320 KiB-multiple fragments sent to a pre-authenticated URL that never receives your token).
+- Downloads follow Microsoft's redirect to a pre-authenticated URL, also without your token.
+- Deleting tries `permanentDelete` first. If your account doesn't support it, the item goes to the recycle bin, which may count against your quota until emptied.
+
+**Limits:**
+- Microsoft throttles with 429 or 503 plus `Retry-After`, and Waha Pool honors it.
+- Waha Pool uses about 8 requests per second and at most 4 at once.
+
+**Activity policy.** Microsoft's [Services Agreement](https://www.microsoft.com/en-us/servicesagreement) says you must **sign in to OneDrive at least once a year**, or it may close your OneDrive. The Microsoft account itself must be used every 2 years. API use is not documented to count, so Waha Pool reminds you to sign in on the web.
+
+---
+
+## Dropbox
+
+*Docs checked 2026-12-03.*
+
+**Create your own app:**
+
+1. Go to the [App Console](https://www.dropbox.com/developers/apps) → **Create app** → **Scoped access** → **App folder**, and name it "waha-pool".
+2. **Permissions** tab: tick `files.content.write`, `files.content.read` and `files.metadata.read`, then **Submit**.
+3. **Settings** tab → OAuth 2 → **Redirect URIs**: add exactly `http://localhost:53682`. Dropbox requires the exact URI. Make sure **Allow public clients (PKCE)** is enabled.
+4. Copy the **App key**. No secret is needed with PKCE.
+
+An app in **development** status can be used by its owner without Dropbox review.
+
+**Where data goes.** `Apps/waha-pool` in your Dropbox. The app can't see anything else.
+
+**Limits:**
+- 150 MiB per upload request.
+- Dropbox publishes no numeric rate limits, but parallel writes can return `too_many_write_operations`. Waha Pool uses at most 2 concurrent requests and honors `Retry-After`.
+
+**Activity policy.** Under Dropbox's [current terms](https://www.dropbox.com/terms) (effective Jan 7, 2025), a Basic account can be closed after **12 months** without access. The [2026 terms](https://www.dropbox.com/terms2026), effective **Jan 1, 2027**, shorten this to **6 months**. Sign in to Dropbox regularly.
+
+---
+
+## pCloud
+
+*Docs checked 2026-12-03.*
+
+**Create your own app:**
+1. Create an app in pCloud's [My Apps](https://docs.pcloud.com/my_apps/) (you need a pCloud account) and add a redirect URI. pCloud's docs don't say whether loopback redirects with any port are accepted, so try `http://127.0.0.1`. This is to be confirmed by a live test.
+2. Copy the **client ID** and **client secret**.
+
+**How it signs in:**
+- pCloud's OAuth has **no PKCE** and returns an access token that **doesn't expire**, with no refresh token.
+- Waha Pool still uses a random `state` and keeps the token in your keyring.
+- Your account's region (US `api.pcloud.com` or EU `eapi.pcloud.com`) comes from the sign-in redirect. Waha Pool only accepts those two official hosts.
+
+**Where data goes.** The folder `/waha-pool`.
+
+**Limits.** pCloud's [terms](https://www.pcloud.com/terms_and_conditions.html) forbid automated use that sends more requests than a person could in a browser. Waha Pool keeps pCloud to about 2 requests per second.
+
+**Activity policy.** Free accounts inactive for **12 months are permanently deleted**. Sign in at least once a year.
+
+---
+
+## Box
+
+*Docs checked 2026-12-03.*
+
+**Create your own app:**
+1. In the [Box Developer Console](https://app.box.com/developers/console), create a **New App** → **Custom App** → **User Authentication (OAuth 2.0)**.
+2. Under **OAuth 2.0 Redirect URI**, add `http://127.0.0.1`. Box allows any port on loopback redirect URIs.
+3. Under **Application Scopes**, keep **Write all files and folders stored in Box**. Box has no app-folder scope. Waha Pool only ever uses its own `waha-pool` folder.
+4. Copy the **client ID** and **client secret**.
+
+**Tokens.** Access tokens last 60 minutes. **Refresh tokens are single-use, rotate on every refresh and expire after 60 days unused.** Waha Pool saves each new one immediately, and its daily health check keeps the token fresh.
+
+**Uploads and deletes.**
+- Direct uploads go up to 50 MB.
+- The free plan's per-file limit is 250 MB. Shards are much smaller.
+- Deleting moves a file to the trash and then empties it from the trash, so the space is really freed.
+
+**Limits:** 1,000 requests and 240 uploads per minute per user. Waha Pool stays well below both.
+
+**Activity policy.** None found in the terms that were read. Box's [terms](https://www.box.com/legal/termsofservice) say "each user must have a separate account".
+
+---
+
+## MEGA (via MEGAcmd)
+
+*MEGAcmd docs checked 2026-12-03. mega.io itself could not be read automatically, so MEGA's terms, free-tier and transfer-quota facts are **unverified**: please read [mega.io/terms](https://mega.io/terms) yourself.*
+
+MEGA has no public REST API, and its official C++ SDK would break Waha Pool's single static binary. Waha Pool therefore drives MEGA's official command-line tool, **MEGAcmd** (BSD license).
+
+**Setup:**
+1. Install MEGAcmd from [mega.io/cmd](https://mega.io/cmd) (or [GitHub](https://github.com/meganz/MEGAcmd)). On macOS, the scripts are in `/Applications/MEGAcmd.app/Contents/MacOS`.
+2. In a terminal, log in yourself: `mega-login your@email`. **Waha Pool never sees your MEGA password.**
+3. Waha Pool reads the session ID from `mega-session`, stores it in your keyring, and uses `mega-login <session>` to resume later.
+
+**How it works.**
+- Uploads use a private temp file (outside the repo, mode 0600) and `mega-put`. Old file versions are removed with `mega-deleteversions`, because versions use space.
+- Downloads fetch the whole shard with `mega-get` (no ranged reads).
+- One transfer at a time, because MEGAcmd runs a single background server.
+
+**Unverified parts.** MEGAcmd's docs don't specify the exact output of `df` or the `ls -l` rows. Waha Pool parses them tolerantly. If it can't read your storage figures, it asks you to declare a capacity. Run the live test to confirm.
+
+**Transfer quota.** Free MEGA accounts limit how much you can download in a period. Waha Pool treats "transfer quota exceeded" as a temporary limit and reads from other providers meanwhile. For reads, it prefers providers without such caps.
+
+---
+
+## Filen (experimental, off by default)
+
+*Docs checked 2026-12-03.*
+
+Filen publishes an [official Go SDK](https://github.com/FilenCloudDienste/filen-sdk-go) (MIT), which its docs call a "work in progress". However, Filen's [terms](https://filen.io/terms) (updated Dec 3, 2023) say not to access the service "through automated or non-human means" and prohibit "any automated use of the system". Because of this conflict, Filen support is:
+- **only compiled with `-tags filen`**. The SDK also pulls in a large dependency tree, including parts of rclone, so it's kept out of the default binary.
+- **off until you explicitly accept** a warning quoting those terms. Using it may get your account suspended. This is not legal advice.
+
+**How it signs in.** It uses your email and password (plus a 2FA code if enabled) **once**. After that, only the SDK's serialized session (an API key and derived keys) is stored, in your keyring. The password is not kept.
+
+**Activity policy.** Filen's terms say free accounts must **log in at least once every 3 months**, or their data is deleted.

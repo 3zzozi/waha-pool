@@ -4,7 +4,7 @@
 
 Waha Pool (واحة, "oasis") combines the storage of several cloud accounts you already have into one storage space. Every file is split into chunks, compressed, encrypted on your machine and erasure-coded across providers, so losing a whole provider loses no data. After a one-time setup, a small background daemon checks provider health, repairs missing pieces and alerts you when something needs your attention.
 
-> **Status: pre-alpha (Phase 3 of 7).** The data pipeline, metadata, repair and recovery work. Adapters exist for Google Drive, Backblaze B2 and Koofr and are tested against fakes of their APIs, but not yet against live accounts. There is no CLI yet. Don't store data you care about in it yet. See [Roadmap](#roadmap).
+> **Status: pre-alpha (Phase 4 of 7).** The data pipeline, metadata, repair and recovery work. Adapters exist for Google Drive, Backblaze B2, Koofr, OneDrive, Dropbox, pCloud, Box and MEGA (via MEGAcmd), plus experimental Filen. They are tested against fakes of each API, but not yet against live accounts. There is no CLI yet. Don't store data you care about in it yet. See [Roadmap](#roadmap).
 
 ## What it is and isn't
 
@@ -29,7 +29,7 @@ These are examples, not promises. Free tiers vary per account and change over ti
 
 ## Providers
 
-Planned, using official APIs only: Google Drive, MEGA, pCloud, Koofr, Filen, Box, Backblaze B2, OneDrive, Dropbox. See [docs/providers.md](docs/providers.md) for setup steps, limits and activity policies, and [docs/compliance.md](docs/compliance.md) for terms.
+Supported, through official APIs and tools only: Google Drive, Backblaze B2, Koofr, OneDrive, Dropbox, pCloud, Box, and MEGA (via MEGA's official MEGAcmd tool). Filen is experimental and off by default because of a conflict in its terms. See [docs/providers.md](docs/providers.md) for setup steps, limits and activity policies, and [docs/compliance.md](docs/compliance.md) for terms.
 
 ## Quick start
 
@@ -57,8 +57,8 @@ Contributors: please run `scripts/install-hooks.sh` once to enable the secret-sc
 1. Core pipeline: chunking, compression, encryption, erasure coding ✓
 2. Metadata, placement, repair, recovery, chaos tests ✓
 3. First real adapters: Google Drive, Backblaze B2, Koofr ✓
-4. Remaining adapters ← *next*
-5. Health checks, scrub, keepalive, alerts, daemon
+4. Remaining adapters ✓
+5. Health checks, scrub, keepalive, alerts, daemon ← *next*
 6. CLI, setup wizard, WebDAV, built-in web dashboard (English and Arabic)
 7. Docs, compliance write-up, hardening, release
 

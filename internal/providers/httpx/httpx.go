@@ -140,3 +140,38 @@ func RangeHeader(offset, length int64) string {
 		return fmt.Sprintf("bytes=%d-%d", offset, offset+length-1)
 	}
 }
+
+// RangeBody adapts a download response to the requested range: if the
+// server ignored the Range header and sent the whole object (200), the
+// prefix is skipped and the length enforced locally.
+func RangeBody(resp *http.Response, offset, length int64) io.ReadCloser {
+	if resp.StatusCode == http.StatusPartialContent || (offset == 0 && length < 0) {
+		return resp.Body
+	}
+	if _, err := io.CopyN(io.Discard, resp.Body, offset); err != nil {
+		_ = resp.Body.Close()
+		return io.NopCloser(errReader{err})
+	}
+	if length < 0 {
+		return resp.Body
+	}
+	return readCloser{io.LimitReader(resp.Body, length), resp.Body}
+}
+
+type readCloser struct {
+	io.Reader
+	io.Closer
+}
+
+type errReader struct{ err error }
+
+func (e errReader) Read([]byte) (int, error) { return 0, e.err }
+
+// NoRedirect returns a copy of c that does not follow redirects, so a
+// pre-authenticated download URL can be fetched without sending the
+// provider's bearer token to another host.
+func NoRedirect(c *http.Client) *http.Client {
+	cp := *c
+	cp.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return &cp
+}

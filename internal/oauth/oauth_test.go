@@ -21,6 +21,7 @@ import (
 type fakeProvider struct {
 	mu         sync.Mutex
 	challenges map[string]string // code -> challenge
+	noPKCE     bool
 }
 
 func (f *fakeProvider) handler() http.Handler {
@@ -29,9 +30,10 @@ func (f *fakeProvider) handler() http.Handler {
 		_ = r.ParseForm()
 		f.mu.Lock()
 		ch := f.challenges[r.Form.Get("code")]
+		noPKCE := f.noPKCE
 		f.mu.Unlock()
 		sum := sha256.Sum256([]byte(r.Form.Get("code_verifier")))
-		if ch == "" || base64.RawURLEncoding.EncodeToString(sum[:]) != ch {
+		if ch == "" || (!noPKCE && base64.RawURLEncoding.EncodeToString(sum[:]) != ch) {
 			w.WriteHeader(http.StatusBadRequest)
 			_, _ = w.Write([]byte(`{"error":"invalid_grant"}`))
 			return
@@ -148,5 +150,46 @@ func TestSavingTokenSourceKeepsRefreshToken(t *testing.T) {
 	_, _ = src.Token()
 	if len(saved) != 1 || tok.RefreshToken != "rt" {
 		t.Fatalf("saved %d, refresh %q", len(saved), tok.RefreshToken)
+	}
+}
+
+func TestFlowLocalhostFixedPortNoPKCE(t *testing.T) {
+	var fp *fakeProvider
+	flow, fp2 := newFlow(t, func(authURL string) error {
+		u, _ := url.Parse(authURL)
+		q := u.Query()
+		if q.Get("code_challenge") != "" {
+			return errors.New("PKCE should be off")
+		}
+		if !strings.HasPrefix(q.Get("redirect_uri"), "http://localhost:") {
+			return errors.New("want localhost redirect, got " + q.Get("redirect_uri"))
+		}
+		fp.mu.Lock()
+		fp.challenges["the-code"] = "no-pkce"
+		fp.mu.Unlock()
+		redirect, _ := url.Parse(q.Get("redirect_uri"))
+		redirect.RawQuery = url.Values{"code": {"the-code"}, "state": {q.Get("state")}, "hostname": {"eapi.example"}}.Encode()
+		go func() {
+			resp, err := http.Get(redirect.String()) //nolint:noctx // test
+			if err == nil {
+				_ = resp.Body.Close()
+			}
+		}()
+		return nil
+	})
+	fp = fp2
+	flow.DisablePKCE, flow.RedirectHost = true, "localhost"
+	var sawHost string
+	tokenURL := flow.Config.Endpoint.TokenURL
+	flow.TokenURL = func(q url.Values) string { sawHost = q.Get("hostname"); return tokenURL }
+	// The fake token endpoint enforces PKCE; accept the no-PKCE code here.
+	fp.mu.Lock()
+	fp.noPKCE = true
+	fp.mu.Unlock()
+	if _, err := flow.Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if sawHost != "eapi.example" || flow.Callback.Get("hostname") != "eapi.example" {
+		t.Fatalf("callback params not exposed: %q", sawHost)
 	}
 }

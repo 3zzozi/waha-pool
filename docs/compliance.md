@@ -47,9 +47,52 @@
 - **[Pricing](https://koofr.eu/pricing/):** the free plan is 10 GB, "free forever".
 - **Credentials:** Waha Pool uses an [application-specific password](https://koofr.eu/help/linking-koofr-with-desktops/how-to-generate-an-application-specific-password-in-koofr/), which you can revoke, never your account password.
 
-### MEGA, pCloud, Filen, Box, OneDrive, Dropbox
+### OneDrive (checked 2026-12-03)
 
-To be written in Phase 4, with the same checks.
+- **[Microsoft Services Agreement](https://www.microsoft.com/en-us/servicesagreement)** (published Jul 30, 2026, effective Sep 30, 2026):
+  - You must sign in to OneDrive at least once a year, and to the Microsoft account at least once every 2 years, or they may be closed.
+  - Microsoft can't retrieve content after closure.
+- **Throttling**: honor 429/503 `Retry-After` ([docs](https://learn.microsoft.com/en-us/graph/throttling)).
+- **Least privilege**: `Files.ReadWrite.AppFolder`.
+
+### Dropbox (checked 2026-12-03)
+
+- **[Terms](https://www.dropbox.com/terms)** (effective Jan 7, 2025):
+  - Basic accounts not accessed for 12 consecutive months may be terminated.
+  - The [2026 terms](https://www.dropbox.com/terms2026), effective Jan 1, 2027, change this to 6 months, raise the minimum age to 18, and may terminate "all associated accounts" sharing an email.
+- **[Acceptable Use Policy](https://www.dropbox.com/acceptable_use)** forbids:
+  - accessing the services "by any means other than our publicly supported interfaces". Waha Pool uses the public API.
+  - using the services "to back up, or as infrastructure for, your own cloud services". Waha Pool keeps **your own** encrypted files in **your own** app folder for your own use. It is not a service offered to others. *Not legal advice: judge this yourself.*
+  - circumventing storage space limits.
+- **Developer guide**: an app in development status works for its owner without review, for up to 500 linked users.
+
+### pCloud (checked 2026-12-03)
+
+- **[Terms and Conditions](https://www.pcloud.com/terms_and_conditions.html)** (revised Apr 4, 2024):
+  - "Registering more than one pCloud account on your behalf will be treated as an abuse." Waha Pool's multi-account warning applies.
+  - Automated methods may not send more requests than a human could produce in a browser. Waha Pool limits pCloud to about 2 requests per second.
+  - Free accounts inactive for 12 months are permanently deleted.
+  - Circumventing storage limits is prohibited.
+
+### Box (checked 2026-12-03)
+
+- **[Terms of Service](https://www.box.com/legal/termsofservice)** (effective Aug 17, 2026):
+  - "Each user must have a separate account."
+  - Section 10(d) prohibits using "any automated process or service (such as a bot, a spider…)" to access the Services. Box also runs a public developer platform and API for user-authorized apps, which is what Waha Pool uses. *Not legal advice.*
+- **Rate limits** ([docs](https://developer.box.com/guides/api-calls/permissions-and-errors/rate-limits/)): 1,000 requests and 240 uploads per minute per user.
+
+### MEGA (unverified, checked 2026-12-03)
+
+- MEGA's site (mega.io) could not be fetched automatically, so its terms, free storage and transfer quota are **not verified**. Read [mega.io/terms](https://mega.io/terms) yourself.
+- **MEGAcmd** ([GitHub](https://github.com/meganz/MEGAcmd)) is MEGA's official, BSD-licensed tool. Its interactive shell binaries are GPL. Waha Pool only runs MEGAcmd's commands as separate programs and doesn't link or ship any MEGAcmd code.
+
+### Filen (checked 2026-12-03) — experimental
+
+- **[Terms](https://filen.io/terms)** (last updated Dec 3, 2023):
+  - Users must not access the service "through automated or non-human means, whether through a bot, script or otherwise".
+  - "any automated use of the system, such as using scripts" is prohibited.
+  - Free accounts must log in at least once every 3 months or their data is deleted.
+- Filen also offers official SDKs and documents a public API for building apps ([docs](https://docs.filen.io/)). Because of this conflict, Waha Pool's Filen support is opt-in, experimental, off by default and compiled only with `-tags filen`. It shows this warning before it can be enabled.
 
 ## Dependency licenses
 
@@ -74,6 +117,16 @@ Modules linked into the `waha` binary:
 | github.com/zalando/go-keyring | OS keyring for credentials | MIT | yes | 2026-12-03 |
 | github.com/godbus/dbus/v5 | Linux Secret Service (via go-keyring) | BSD-2-Clause | yes | 2026-12-03 |
 | github.com/danieljoos/wincred | Windows Credential Manager (via go-keyring) | MIT | yes | 2026-12-03 |
+
+Only in the experimental `-tags filen` build (not in release binaries):
+
+| Module | Used for | License | Compatible | Checked |
+|---|---|---|---|---|
+| github.com/FilenCloudDienste/filen-sdk-go | Filen SDK | MIT | yes | 2026-12-03 |
+| github.com/rclone/rclone (pinned ≥ v1.76.0 to fix GO-2026-6463 / GO-2026-4964) | dependency of the Filen SDK | MIT | yes | 2026-12-03 |
+| (plus ~30 transitive modules: prometheus, gopsutil, logrus, …) | dependencies of the above | MIT / Apache-2.0 / BSD | yes | 2026-12-03 |
+
+MEGA support runs the separately installed MEGAcmd tool and links none of its code.
 | modernc.org/sqlite | metadata database (pure Go, no CGO) | BSD-3-Clause | yes | 2026-12-03 |
 | modernc.org/libc, mathutil, memory | runtime for modernc.org/sqlite | BSD-3-Clause | yes | 2026-12-03 |
 | github.com/dustin/go-humanize | dependency of modernc.org/sqlite | MIT | yes | 2026-12-03 |

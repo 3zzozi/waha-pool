@@ -13,6 +13,7 @@ import (
 	"html"
 	"net"
 	"net/http"
+	"net/url"
 	"sync"
 	"time"
 
@@ -28,6 +29,26 @@ type Flow struct {
 	// prints it, or both).
 	OpenURL func(url string) error
 	Timeout time.Duration // default 5 minutes
+
+	// RedirectHost is "127.0.0.1" (default) or "localhost" for providers
+	// that only accept http://localhost redirects (Microsoft).
+	RedirectHost string
+	// Port fixes the listener port (for providers that need the exact
+	// redirect URI registered, e.g. Dropbox). 0 picks a random free port.
+	Port int
+	// DisablePKCE for providers that don't document PKCE (pCloud, Box);
+	// the state parameter and client secret still protect the flow.
+	DisablePKCE bool
+	// AllowNoRefreshToken for providers whose access tokens don't expire
+	// and that issue no refresh token (pCloud).
+	AllowNoRefreshToken bool
+	// TokenURL, if set, picks the token endpoint from the callback query
+	// (pCloud returns the account's API host there).
+	TokenURL func(callback url.Values) string
+
+	// Callback holds the query parameters of the successful redirect (set
+	// by Run), e.g. pCloud's "hostname".
+	Callback url.Values
 }
 
 // ErrDenied means the user declined access in the browser.
@@ -41,11 +62,20 @@ func (f *Flow) Run(ctx context.Context) (*oauth2.Token, error) {
 	ctx, cancel := context.WithTimeout(ctx, f.Timeout)
 	defer cancel()
 
-	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
+	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", fmt.Sprintf("127.0.0.1:%d", f.Port))
 	if err != nil {
-		return nil, fmt.Errorf("oauth: starting local listener: %w", err)
+		return nil, fmt.Errorf("oauth: starting local listener on 127.0.0.1:%d: %w", f.Port, err)
 	}
-	host := ln.Addr().String() // 127.0.0.1:port
+	port := ln.Addr().(*net.TCPAddr).Port
+	host := fmt.Sprintf("127.0.0.1:%d", port)
+	listeners := []net.Listener{ln}
+	if f.RedirectHost == "localhost" {
+		host = fmt.Sprintf("localhost:%d", port)
+		// "localhost" may resolve to ::1 first; listen there too if possible.
+		if ln6, err := (&net.ListenConfig{}).Listen(ctx, "tcp", fmt.Sprintf("[::1]:%d", port)); err == nil {
+			listeners = append(listeners, ln6)
+		}
+	}
 	cfg := *f.Config
 	cfg.RedirectURL = "http://" + host
 
@@ -54,15 +84,19 @@ func (f *Flow) Run(ctx context.Context) (*oauth2.Token, error) {
 		return nil, err
 	}
 	verifier := oauth2.GenerateVerifier()
-	opts := []oauth2.AuthCodeOption{oauth2.AccessTypeOffline, oauth2.S256ChallengeOption(verifier)}
+	opts := []oauth2.AuthCodeOption{oauth2.AccessTypeOffline}
+	if !f.DisablePKCE {
+		opts = append(opts, oauth2.S256ChallengeOption(verifier))
+	}
 	for k, v := range f.ExtraAuthParams {
 		opts = append(opts, oauth2.SetAuthURLParam(k, v))
 	}
 	authURL := cfg.AuthCodeURL(state, opts...)
 
 	type result struct {
-		code string
-		err  error
+		code  string
+		query url.Values
+		err   error
 	}
 	done := make(chan result, 1)
 	var once sync.Once
@@ -80,7 +114,7 @@ func (f *Flow) Run(ctx context.Context) (*oauth2.Token, error) {
 				http.Error(w, "Invalid state. Please start again from Waha Pool.", http.StatusBadRequest)
 				return
 			}
-			res := result{code: q.Get("code")}
+			res := result{code: q.Get("code"), query: q}
 			msg := "Waha Pool is connected. You can close this tab and return to the app."
 			if e := q.Get("error"); e != "" {
 				res = result{err: fmt.Errorf("%w (%s)", ErrDenied, e)}
@@ -96,7 +130,9 @@ func (f *Flow) Run(ctx context.Context) (*oauth2.Token, error) {
 			once.Do(func() { done <- res })
 		}),
 	}
-	go func() { _ = srv.Serve(ln) }()
+	for _, l := range listeners {
+		go func() { _ = srv.Serve(l) }()
+	}
 	defer func() { _ = srv.Close() }()
 
 	if f.OpenURL != nil {
@@ -113,11 +149,19 @@ func (f *Flow) Run(ctx context.Context) (*oauth2.Token, error) {
 	if res.err != nil {
 		return nil, res.err
 	}
-	tok, err := cfg.Exchange(ctx, res.code, oauth2.VerifierOption(verifier))
+	f.Callback = res.query
+	if f.TokenURL != nil {
+		cfg.Endpoint.TokenURL = f.TokenURL(res.query)
+	}
+	var exOpts []oauth2.AuthCodeOption
+	if !f.DisablePKCE {
+		exOpts = append(exOpts, oauth2.VerifierOption(verifier))
+	}
+	tok, err := cfg.Exchange(ctx, res.code, exOpts...)
 	if err != nil {
 		return nil, fmt.Errorf("oauth: exchanging the authorization code: %w", err)
 	}
-	if tok.RefreshToken == "" {
+	if tok.RefreshToken == "" && !f.AllowNoRefreshToken {
 		return nil, errors.New("oauth: the provider did not return a refresh token; remove Waha Pool's access in your account settings and connect again")
 	}
 	return tok, nil

@@ -98,7 +98,8 @@ type Engine struct {
 	store  *store.Store
 	lock   *flock.Lock
 	keys   *keys.Keys
-	env    *keys.Envelope
+	master keys.MasterKey // to rewrap the envelope (RewrapKeys)
+	env    *keys.Envelope // guarded by mu
 	poolID string
 
 	mu     sync.RWMutex
@@ -269,7 +270,7 @@ func start(ctx context.Context, opts Options, lock *flock.Lock, st *store.Store,
 		}
 	}
 	e := &Engine{
-		opts: opts, store: st, lock: lock, keys: k, env: env, poolID: env.PoolID,
+		opts: opts, store: st, lock: lock, keys: k, master: master, env: env, poolID: env.PoolID,
 		provs: map[string]*tracked{}, status: map[string]health.Status{},
 		persistedAt: map[string]time.Time{}, blocked: map[string]time.Time{}, authFailed: map[string]bool{},
 	}
@@ -303,7 +304,12 @@ func (e *Engine) Close() error {
 func (e *Engine) PoolID() string { return e.poolID }
 
 // Envelope returns the key envelope (safe to show; it holds no plaintext secret).
-func (e *Engine) Envelope() *keys.Envelope { return e.env }
+func (e *Engine) Envelope() *keys.Envelope {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	c := *e.env
+	return &c
+}
 
 // Store exposes the metadata store (read-only use by status and the daemon).
 func (e *Engine) Store() *store.Store { return e.store }
@@ -518,7 +524,7 @@ func (e *Engine) stateChanged(id string, from health.State, to health.Status) {
 
 // writeControlObjects stores the key envelope and this provider's identity.
 func (e *Engine) writeControlObjects(ctx context.Context, t *tracked) error {
-	envJSON, err := json.Marshal(e.env)
+	envJSON, err := e.envelopeJSON()
 	if err != nil {
 		return err
 	}
@@ -536,14 +542,15 @@ func (e *Engine) writeControlObjects(ctx context.Context, t *tracked) error {
 	return pool.PutShard(ctx, t, snapshot.IdentityName, idJSON)
 }
 
-// ensureControlObjects re-writes control objects that went missing.
+// ensureControlObjects re-writes control objects that went missing, and
+// the key envelope if this provider's copy is out of date.
 func (e *Engine) ensureControlObjects(ctx context.Context, t *tracked) error {
-	_, err1 := t.Stat(ctx, snapshot.EnvelopeName)
-	_, err2 := t.Stat(ctx, snapshot.IdentityName)
-	if errors.Is(err1, providers.ErrNotFound) || errors.Is(err2, providers.ErrNotFound) {
+	if _, err := t.Stat(ctx, snapshot.IdentityName); errors.Is(err, providers.ErrNotFound) {
 		return e.writeControlObjects(ctx, t)
+	} else if err != nil {
+		return err
 	}
-	return errors.Join(err1, err2)
+	return e.refreshEnvelope(ctx, t)
 }
 
 func keyCheck(key []byte) []byte {

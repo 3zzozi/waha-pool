@@ -11,6 +11,7 @@ import (
 
 	"github.com/3zzozi/waha-pool/internal/browser"
 	"github.com/3zzozi/waha-pool/internal/config"
+	"github.com/3zzozi/waha-pool/internal/redact"
 	"github.com/3zzozi/waha-pool/internal/service"
 	"github.com/3zzozi/waha-pool/internal/version"
 )
@@ -33,7 +34,7 @@ func (g *globals) logger() *slog.Logger {
 	if g.verbose {
 		level = slog.LevelInfo
 	}
-	return slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level}))
+	return slog.New(redact.Handler(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level})))
 }
 
 func newService(g *globals, paths config.Paths) (*service.Service, error) {

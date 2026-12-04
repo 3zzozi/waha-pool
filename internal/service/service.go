@@ -33,6 +33,7 @@ import (
 	"github.com/3zzozi/waha-pool/internal/placement"
 	"github.com/3zzozi/waha-pool/internal/providers"
 	"github.com/3zzozi/waha-pool/internal/providers/filen"
+	"github.com/3zzozi/waha-pool/internal/redact"
 	"github.com/3zzozi/waha-pool/internal/registry"
 	"github.com/3zzozi/waha-pool/internal/secrets"
 	"github.com/3zzozi/waha-pool/internal/store"
@@ -1041,7 +1042,7 @@ func (s *Service) Overview(ctx context.Context, refresh bool) (Overview, error) 
 	s.mu.Lock()
 	ov.Unbuilt = map[string]string{}
 	for id, e := range s.built {
-		ov.Unbuilt[id] = e.Error()
+		ov.Unbuilt[id] = redact.Error(e)
 	}
 	ov.Providers = slices.Clone(s.cfg.Providers)
 	s.mu.Unlock()

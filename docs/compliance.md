@@ -1,6 +1,6 @@
 # Compliance
 
-> Skeleton (Phase 0). Filled in per provider in Phases 3–4 and completed in Phase 7, from each provider's **current official terms and API policies**, fetched at writing time and dated.
+> Written from each provider's **current official terms and API policies**, read on the dates shown. Terms change: re-read them before relying on this page, and open an issue if something here is out of date.
 
 **This is not legal advice.** You are responsible for making sure your use of each provider complies with that provider's terms. Waha Pool's maintainers can't guarantee that any provider permits your particular use.
 
@@ -117,6 +117,18 @@ Modules linked into the `waha` binary:
 | github.com/zalando/go-keyring | OS keyring for credentials | MIT | yes | 2026-12-03 |
 | github.com/godbus/dbus/v5 | Linux Secret Service (via go-keyring) | BSD-2-Clause | yes | 2026-12-03 |
 | github.com/danieljoos/wincred | Windows Credential Manager (via go-keyring) | MIT | yes | 2026-12-03 |
+| github.com/inconshreveable/mousetrap | Windows "started from Explorer" check (via cobra) | Apache-2.0 | yes | 2026-12-04 |
+| golang.org/x/net | WebDAV server | BSD-3-Clause | yes | 2026-12-04 |
+| golang.org/x/term | hidden passphrase input | BSD-3-Clause | yes | 2026-12-04 |
+| go.yaml.in/yaml/v3 | config file | MIT and Apache-2.0 (with NOTICE) | yes | 2026-12-04 |
+| modernc.org/sqlite | metadata database (pure Go, no CGO) | BSD-3-Clause | yes | 2026-12-03 |
+| modernc.org/libc, mathutil, memory | runtime for modernc.org/sqlite | BSD-3-Clause (libc also carries Go, musl and other notices) | yes | 2026-12-03 |
+| github.com/dustin/go-humanize | dependency of modernc.org/sqlite | MIT | yes | 2026-12-03 |
+| github.com/google/uuid | dependency of modernc.org/libc | BSD-3-Clause | yes | 2026-12-03 |
+| github.com/mattn/go-isatty | dependency of modernc.org/libc | MIT | yes | 2026-12-03 |
+| github.com/ncruces/go-strftime | dependency of modernc.org/libc | MIT | yes | 2026-12-03 |
+| github.com/remyoudompheng/bigfft | dependency of modernc.org/mathutil | BSD-3-Clause | yes | 2026-12-03 |
+| Go standard library | runtime | BSD-3-Clause | yes | 2026-12-04 |
 
 Only in the experimental `-tags filen` build (not in release binaries):
 
@@ -127,13 +139,6 @@ Only in the experimental `-tags filen` build (not in release binaries):
 | (plus ~30 transitive modules: prometheus, gopsutil, logrus, …) | dependencies of the above | MIT / Apache-2.0 / BSD | yes | 2026-12-03 |
 
 MEGA support runs the separately installed MEGAcmd tool and links none of its code.
-| modernc.org/sqlite | metadata database (pure Go, no CGO) | BSD-3-Clause | yes | 2026-12-03 |
-| modernc.org/libc, mathutil, memory | runtime for modernc.org/sqlite | BSD-3-Clause | yes | 2026-12-03 |
-| github.com/dustin/go-humanize | dependency of modernc.org/sqlite | MIT | yes | 2026-12-03 |
-| github.com/google/uuid | dependency of modernc.org/libc | BSD-3-Clause | yes | 2026-12-03 |
-| github.com/mattn/go-isatty | dependency of modernc.org/libc | MIT | yes | 2026-12-03 |
-| github.com/ncruces/go-strftime | dependency of modernc.org/libc | MIT | yes | 2026-12-03 |
-| github.com/remyoudompheng/bigfft | dependency of modernc.org/mathutil | BSD-3-Clause | yes | 2026-12-03 |
 
 Test-only (not in the binary):
 
@@ -142,3 +147,11 @@ Test-only (not in the binary):
 | pgregory.net/rapid | property-based tests | MPL-2.0 | Only linked into test binaries, never distributed. Compatible with Apache-2.0 for this use. |
 
 List the modules actually linked into a build with `go version -m <binary>`.
+
+**Shipping the license texts.** MIT, BSD and Apache-2.0 all require their copyright and license text to travel with binary copies. `scripts/third-party-licenses.sh` writes [THIRD_PARTY_LICENSES.md](../THIRD_PARTY_LICENSES.md) from the modules actually linked into the Linux, macOS and Windows builds, including NOTICE files. Every release archive includes it, and CI fails if it is out of date. The dashboard's HTML, CSS, JavaScript and icon are original to this project; there are no bundled web libraries or fonts.
+
+## Data handling
+
+- Waha Pool runs only on your computer. It has no server, no telemetry, no analytics and no crash reporting. The only network traffic goes to the providers you connect, plus the webhook or SMTP server you configure for alerts.
+- Providers receive only encrypted shards with random-looking names, and a few encrypted control objects (key envelope, metadata snapshots, heartbeat).
+- Credentials (OAuth tokens, app passwords, API keys) stay in your OS keyring, or in an encrypted file next to the config when no keyring exists. They are never written to logs, the config file, the database or the dashboard.

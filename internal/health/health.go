@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/3zzozi/waha-pool/internal/providers"
+	"github.com/3zzozi/waha-pool/internal/redact"
 )
 
 // State is a provider's health state.
@@ -100,7 +101,7 @@ func (p Policy) Observe(s Status, err error, now time.Time) (Status, bool) {
 		s.ConsecutiveFailures, s.FirstFailureAt = 0, time.Time{}
 		s.LastSuccessAt = now
 		s.State = ReadOnly
-		s.LastError = err.Error()
+		s.LastError = redact.Error(err)
 	case Success:
 		s.ConsecutiveFailures, s.FirstFailureAt = 0, time.Time{}
 		s.ConsecutiveSuccesses++
@@ -115,7 +116,7 @@ func (p Policy) Observe(s Status, err error, now time.Time) (Status, bool) {
 			s.FirstFailureAt = now
 		}
 		s.ConsecutiveFailures++
-		s.LastError = err.Error()
+		s.LastError = redact.Error(err)
 		if s.State == Healthy && s.ConsecutiveFailures >= p.FailuresToDegrade {
 			s.State = Degraded
 		}

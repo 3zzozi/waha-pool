@@ -10,11 +10,11 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"regexp"
 	"strconv"
 	"time"
 
 	"github.com/3zzozi/waha-pool/internal/providers"
+	"github.com/3zzozi/waha-pool/internal/redact"
 	"github.com/3zzozi/waha-pool/internal/version"
 )
 
@@ -90,24 +90,8 @@ func ReadSmall(r io.Reader, limit int64) []byte {
 	return b
 }
 
-var secretPatterns = []*regexp.Regexp{
-	regexp.MustCompile(`(?i)(bearer|token|basic)[ =:]+[A-Za-z0-9._~+/=-]{8,}`),
-	regexp.MustCompile(`(?i)(access_token|refresh_token|client_secret|password|authorization|applicationKey)("?\s*[:=]\s*"?)[^"&\s,}]+`),
-	regexp.MustCompile(`ya29\.[A-Za-z0-9._-]+`),
-	regexp.MustCompile(`1//0[A-Za-z0-9_-]{20,}`),
-}
-
 // Redact removes things that look like credentials from a message.
-func Redact(s string) string {
-	for i, re := range secretPatterns {
-		if i == 1 {
-			s = re.ReplaceAllString(s, "${1}${2}[redacted]")
-			continue
-		}
-		s = re.ReplaceAllString(s, "[redacted]")
-	}
-	return s
-}
+func Redact(s string) string { return redact.String(s) }
 
 // ReadExact reads exactly size bytes from r into memory, failing if r has
 // more or fewer. Shards are at most a few MiB, so buffering is fine and

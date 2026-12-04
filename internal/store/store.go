@@ -24,6 +24,7 @@ import (
 
 	"github.com/3zzozi/waha-pool/internal/keys"
 	"github.com/3zzozi/waha-pool/internal/pipeline"
+	"github.com/3zzozi/waha-pool/internal/redact"
 )
 
 // Store is the metadata database.
@@ -448,7 +449,7 @@ func (s *Store) DeleteProvider(id string) error {
 // AddHealthEvent records a health check or notable event.
 func (s *Store) AddHealthEvent(providerID, kind string, ok bool, detail string) error {
 	_, err := s.db.Exec(`INSERT INTO health_events (provider_id, at, kind, ok, detail) VALUES (?, ?, ?, ?, ?)`,
-		providerID, s.nowNs(), kind, b2i(ok), detail)
+		providerID, s.nowNs(), kind, b2i(ok), redact.String(detail))
 	return err
 }
 
@@ -692,7 +693,7 @@ func (s *Store) RepairDone(chunk keys.ChunkID, idx int) error {
 func (s *Store) RepairFailed(chunk keys.ChunkID, idx int, cause error, retryAt time.Time) error {
 	msg := ""
 	if cause != nil {
-		msg = cause.Error()
+		msg = redact.Error(cause)
 	}
 	_, err := s.db.Exec(`UPDATE repair_queue SET attempts = attempts + 1, last_error = ?, next_at = ? WHERE chunk_id = ? AND idx = ?`,
 		msg, retryAt.UnixNano(), chunk[:], idx)

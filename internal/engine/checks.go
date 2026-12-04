@@ -73,6 +73,8 @@ func (e *Engine) LightCheck(ctx context.Context, id string) error {
 	}
 	err := t.HealthCheck(ctx)
 	if err == nil {
+		// Catch up on a key change this provider missed while offline.
+		_ = e.ensureControlObjects(ctx, t)
 		var q providers.Quota
 		if q, err = t.Quota(ctx); err == nil {
 			_ = e.store.SetQuota(id, q.Used, q.Total, q.Unlimited)

@@ -29,6 +29,7 @@ import (
 
 	"github.com/3zzozi/waha-pool/internal/config"
 	"github.com/3zzozi/waha-pool/internal/keys"
+	"github.com/3zzozi/waha-pool/internal/redact"
 	"github.com/3zzozi/waha-pool/internal/service"
 	"github.com/3zzozi/waha-pool/internal/version"
 )
@@ -392,7 +393,7 @@ func writeErr(w http.ResponseWriter, err error) {
 	case errors.Is(err, fs.ErrNotExist), errors.Is(err, config.ErrNotFound):
 		status = http.StatusNotFound
 	}
-	writeJSON(w, status, apiError{Error: err.Error()})
+	writeJSON(w, status, apiError{Error: redact.Error(err)})
 }
 
 func decode(r *http.Request, v any) error {
@@ -487,7 +488,7 @@ func (s *Server) startConnect(_ http.ResponseWriter, r *http.Request) (any, erro
 		case errors.As(err, &ce):
 			job.Status, job.Warning = "confirm", ce.Warning
 		case err != nil:
-			job.Status, job.Error = "error", err.Error()
+			job.Status, job.Error = "error", redact.Error(err)
 		default:
 			job.Status = "done"
 			job.Provider, _ = json.Marshal(res)
@@ -519,7 +520,7 @@ func (s *Server) startReconnect(_ http.ResponseWriter, r *http.Request) (any, er
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		if err != nil {
-			job.Status, job.Error = "error", err.Error()
+			job.Status, job.Error = "error", redact.Error(err)
 			return
 		}
 		job.Status = "done"

@@ -53,11 +53,13 @@ func Recover(ctx context.Context, opts Options, unlock Unlocker) (*Engine, Recov
 		if err != nil {
 			continue
 		}
+		// Try every distinct copy: a provider that was offline during a
+		// passphrase change still holds the previous envelope.
 		var cand keys.Envelope
-		if json.Unmarshal(raw, &cand) != nil || tried[cand.PoolID] {
+		if json.Unmarshal(raw, &cand) != nil || tried[string(raw)] {
 			continue
 		}
-		tried[cand.PoolID] = true
+		tried[string(raw)] = true
 		m, err := unlock(&cand)
 		if err != nil {
 			lastErr = err

@@ -1,6 +1,8 @@
 package store
 
 import (
+	"github.com/3zzozi/waha-pool/internal/redact"
+
 	"context"
 	"database/sql"
 	"errors"
@@ -138,7 +140,7 @@ func (s *Store) SaveJobRun(j JobRun) error {
 	_, err := s.db.Exec(`INSERT INTO job_runs (name, last_start, last_end, last_ok, last_error, next_at) VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT(name) DO UPDATE SET last_start = excluded.last_start, last_end = excluded.last_end,
 		last_ok = excluded.last_ok, last_error = excluded.last_error, next_at = excluded.next_at`,
-		j.Name, tNs(j.LastStart), tNs(j.LastEnd), b2i(j.LastOK), j.LastError, tNs(j.NextAt))
+		j.Name, tNs(j.LastStart), tNs(j.LastEnd), b2i(j.LastOK), redact.String(j.LastError), tNs(j.NextAt))
 	return err
 }
 

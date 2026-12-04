@@ -5,6 +5,7 @@ before:
   hooks:
     - go mod tidy
     - go test -count=1 ./...
+    - bash scripts/third-party-licenses.sh --check
 
 builds:
   - id: waha
@@ -31,6 +32,7 @@ archives:
         formats: [zip]
     files:
       - LICENSE
+      - THIRD_PARTY_LICENSES.md
       - README.md
       - SECURITY.md
       - docs/*

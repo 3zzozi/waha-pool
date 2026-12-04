@@ -916,6 +916,11 @@ func (s *Service) GetLocal(ctx context.Context, p, localDest string) (int, error
 		if !single || intoDir {
 			rel := strings.TrimPrefix(f.Path, path.Dir(clean))
 			target = filepath.Join(localDest, filepath.FromSlash(rel))
+			// Pool paths are already cleaned, so this can't happen; check
+			// anyway that nothing is ever written outside the chosen folder.
+			if !within(localDest, target) {
+				return n, fmt.Errorf("refusing to write %s outside %s", f.Path, localDest)
+			}
 		}
 		if err := writeLocal(ctx, eng, f, target); err != nil {
 			return n, err
@@ -923,6 +928,12 @@ func (s *Service) GetLocal(ctx context.Context, p, localDest string) (int, error
 		n++
 	}
 	return n, nil
+}
+
+// within reports whether target is base or inside it.
+func within(base, target string) bool {
+	rel, err := filepath.Rel(filepath.Clean(base), filepath.Clean(target))
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
 }
 
 func isDir(p string) bool {

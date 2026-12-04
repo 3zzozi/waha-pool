@@ -254,3 +254,18 @@ func TestLockedAndWrongSecret(t *testing.T) {
 		t.Fatalf("settings must never return secrets: %+v", got)
 	}
 }
+
+func TestWithin(t *testing.T) {
+	base := filepath.Join(t.TempDir(), "dest")
+	for target, want := range map[string]bool{
+		base:                                    true,
+		filepath.Join(base, "a", "b.txt"):       true,
+		filepath.Join(base, "..", "escape"):     false,
+		filepath.Join(base, "..", "dest2", "x"): false,
+		filepath.Join(base, "..dotdot", "file"): true, // a folder whose name starts with ".." is fine
+	} {
+		if got := within(base, target); got != want {
+			t.Errorf("within(%q, %q) = %v, want %v", base, target, got, want)
+		}
+	}
+}

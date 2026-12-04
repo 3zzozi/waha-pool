@@ -46,6 +46,9 @@ func Dial(ctx context.Context, runtimePath string) (*Client, error) {
 	return c, nil
 }
 
+// WebDAV returns the daemon's WebDAV login, or nil if it isn't serving it.
+func (c *Client) WebDAV() *WebDAVLogin { return c.rt.WebDAV }
+
 // RemoteError is an error returned by the daemon.
 type RemoteError struct {
 	Status  int

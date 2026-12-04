@@ -38,9 +38,18 @@ import (
 // Runtime is written (mode 0600) while the daemon runs so the CLI can find
 // it.
 type Runtime struct {
-	Addr  string `json:"addr"`
-	Token string `json:"token"`
-	PID   int    `json:"pid"`
+	Addr   string       `json:"addr"`
+	Token  string       `json:"token"`
+	PID    int          `json:"pid"`
+	WebDAV *WebDAVLogin `json:"webdav,omitempty"`
+}
+
+// WebDAVLogin is how to mount the daemon's WebDAV server. It lives only in
+// the private runtime file, never in logs.
+type WebDAVLogin struct {
+	URL      string `json:"url"`
+	User     string `json:"user"`
+	Password string `json:"password"`
 }
 
 // Server is the local API (and dashboard) server.
@@ -48,7 +57,9 @@ type Server struct {
 	svc   *service.Service
 	log   *slog.Logger
 	token string // bearer token for the CLI
-	addr  string
+	// WebDAV, if set before WriteRuntime, is recorded in the runtime file.
+	WebDAV *WebDAVLogin
+	addr   string
 
 	mu       sync.Mutex
 	codes    map[string]time.Time // one-time dashboard login codes
@@ -124,7 +135,7 @@ func (s *Server) Serve(ctx context.Context) error {
 
 // WriteRuntime records the address and token for the CLI.
 func (s *Server) WriteRuntime(path string) error {
-	b, _ := json.Marshal(Runtime{Addr: s.addr, Token: s.token, PID: os.Getpid()})
+	b, _ := json.Marshal(Runtime{Addr: s.addr, Token: s.token, PID: os.Getpid(), WebDAV: s.WebDAV})
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}

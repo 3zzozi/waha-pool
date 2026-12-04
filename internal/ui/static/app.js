@@ -156,7 +156,8 @@
     if (wizard.step === "done") { renderNav(false); return setupDone(); }
     renderNav(true);
     const views = { overview: viewOverview, providers: viewProviders, files: viewFiles, activity: viewActivity, settings: viewSettings };
-    return (views[route] || viewOverview)();
+    // Only the router's own views: never look up an arbitrary name from the URL.
+    return (Object.hasOwn(views, route) ? views[route] : viewOverview)();
   }
 
   // ---------- unlock ----------

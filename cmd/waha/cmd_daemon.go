@@ -58,6 +58,12 @@ func runServers(ctx context.Context, g *globals, s *service.Service, paths confi
 		dav = webdav.New(s, filepath.Join(paths.Cache, "webdav"))
 		if err := dav.Listen("127.0.0.1:0"); err == nil {
 			go func() { errc <- dav.Serve(ctx) }()
+			// The password goes only into the private runtime file, never
+			// to stderr (a service's stderr ends up in a log file).
+			srv.WebDAV = &api.WebDAVLogin{URL: dav.URL(), User: webdav.User, Password: dav.Password()}
+			if err := srv.WriteRuntime(paths.Runtime); err != nil {
+				return err
+			}
 		} else {
 			dav = nil
 		}
@@ -85,7 +91,7 @@ func runServers(ctx context.Context, g *globals, s *service.Service, paths confi
 		onReady(srv)
 	}
 	if dav != nil {
-		fmt.Fprintf(os.Stderr, "WebDAV: %s  (user %q, password %s)\n", dav.URL(), webdav.User, dav.Password())
+		fmt.Fprintf(os.Stderr, "WebDAV: %s  (run `waha serve webdav` to see the user and password)\n", dav.URL())
 	}
 	select {
 	case <-ctx.Done():
@@ -179,15 +185,20 @@ func newServeCmd(g *globals) *cobra.Command {
 		Short: "Mount the pool as a drive (WebDAV on 127.0.0.1)",
 		Long: "Serves the pool over WebDAV on this computer only. Mount it in Finder (Go → Connect to Server),\n" +
 			"Windows Explorer (Map network drive) or a Linux file manager, with the printed user and password.\n" +
-			"If the daemon is running, it already serves WebDAV; its address is in its log.",
+			"If the daemon is running, it already serves WebDAV, and this command shows how to connect to it.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			paths, err := g.paths()
 			if err != nil {
 				return err
 			}
-			if _, err := api.Dial(cmd.Context(), paths.Runtime); err == nil {
-				return errors.New("the daemon is running and already serves WebDAV (see its log for the address and password)")
+			if c, err := api.Dial(cmd.Context(), paths.Runtime); err == nil {
+				login := c.WebDAV()
+				if login == nil {
+					return errors.New("the daemon is running but not serving WebDAV yet (is the pool unlocked?)")
+				}
+				printWebDAVLogin(login.URL, login.User, login.Password, false)
+				return nil
 			}
 			b, err := openBackend(cmd.Context(), g)
 			if err != nil {
@@ -204,7 +215,7 @@ func newServeCmd(g *globals) *cobra.Command {
 			if err := srv.Listen(addr); err != nil {
 				return err
 			}
-			fmt.Printf("WebDAV is serving your pool at %s\n  user: %s\n  password: %s\nPress Ctrl-C to stop.\n", srv.URL(), webdav.User, srv.Password())
+			printWebDAVLogin(srv.URL(), webdav.User, srv.Password(), true)
 			return srv.Serve(ctx)
 		},
 	}
@@ -252,4 +263,15 @@ func newServiceCmd(g *globals) *cobra.Command {
 		},
 	})
 	return cmd
+}
+
+// printWebDAVLogin shows the WebDAV login to the user at the terminal. It
+// goes to stdout of an interactive command, never to a log.
+func printWebDAVLogin(url, user, password string, foreground bool) {
+	fmt.Printf("WebDAV is serving your pool at %s\n  user: %s\n  password: %s\n", url, user, password)
+	if foreground {
+		fmt.Println("Press Ctrl-C to stop.")
+	} else {
+		fmt.Println("(served by the background daemon; the password changes each time it restarts)")
+	}
 }

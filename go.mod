@@ -1,6 +1,6 @@
 module github.com/3zzozi/waha-pool
 
-go 1.27.0
+go 1.27.4
 
 require (
 	github.com/FilenCloudDienste/filen-sdk-go v0.0.42

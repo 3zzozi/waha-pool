@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/3zzozi/waha-pool/internal/config"
+	"github.com/3zzozi/waha-pool/internal/engine"
 	"github.com/3zzozi/waha-pool/internal/keys"
 	"github.com/3zzozi/waha-pool/internal/redact"
 	"github.com/3zzozi/waha-pool/internal/service"
@@ -251,6 +252,21 @@ func (s *Server) Handler() http.Handler {
 		a, ev, err := s.svc.History(200)
 		return map[string]any{"alerts": a, "events": ev}, err
 	})
+	api("POST /api/v1/keys/passphrase", false, func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		var in struct{ Current, New string }
+		if err := decode(r, &in); err != nil {
+			return nil, err
+		}
+		return s.svc.ChangePassphrase(r.Context(), in.Current, in.New)
+	})
+	api("POST /api/v1/keys/recovery", false, func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		var in struct{ Current string }
+		if err := decode(r, &in); err != nil {
+			return nil, err
+		}
+		rk, res, err := s.svc.NewRecoveryKey(r.Context(), in.Current)
+		return KeyResult{RecoveryKey: rk, RewrapResult: res}, err
+	})
 	api("GET /api/v1/doctor", false, func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.svc.Doctor(r.Context()), nil })
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -403,6 +419,12 @@ func decode(r *http.Request, v any) error {
 		return fmt.Errorf("bad request: %w", err)
 	}
 	return nil
+}
+
+// KeyResult is the answer to a key change.
+type KeyResult struct {
+	RecoveryKey string `json:"recovery_key,omitempty"` // shown once
+	engine.RewrapResult
 }
 
 func ok() map[string]bool { return map[string]bool{"ok": true} }

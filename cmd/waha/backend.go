@@ -29,6 +29,8 @@ type backend interface {
 	RemoveProvider(ctx context.Context, id string) error
 	AddProvider(ctx context.Context, req service.ConnectRequest, onURL func(string)) (config.Provider, error)
 	Doctor(ctx context.Context) ([]service.Check, error)
+	ChangePassphrase(ctx context.Context, current, newPassphrase string) (engine.RewrapResult, error)
+	NewRecoveryKey(ctx context.Context, current string) (string, engine.RewrapResult, error)
 	Close() error
 }
 
@@ -68,6 +70,12 @@ func (l local) AddProvider(ctx context.Context, req service.ConnectRequest, onUR
 }
 func (l local) Doctor(ctx context.Context) ([]service.Check, error) { return l.s.Doctor(ctx), nil }
 func (l local) Close() error                                        { return l.s.Close() }
+func (l local) ChangePassphrase(ctx context.Context, current, newPassphrase string) (engine.RewrapResult, error) {
+	return l.s.ChangePassphrase(ctx, current, newPassphrase)
+}
+func (l local) NewRecoveryKey(ctx context.Context, current string) (string, engine.RewrapResult, error) {
+	return l.s.NewRecoveryKey(ctx, current)
+}
 
 // openBackend prefers the running daemon; otherwise it opens the pool here
 // (unattended unlock from the keyring, or a passphrase prompt).

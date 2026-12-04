@@ -1,6 +1,6 @@
 # Architecture
 
-> Updated through Phase 6. Anything marked *planned* is not implemented yet.
+> Updated through Phase 7. Anything marked *planned* is not implemented yet.
 
 ## Overview
 
@@ -40,6 +40,7 @@ One Go binary, `waha`, provides the CLI, the background daemon, the WebDAV serve
 | `internal/i18n` | English and Arabic strings, shared by the CLI and the dashboard | Phase 6 ✓ |
 | `internal/ui` | Built-in web dashboard (embedded HTML, CSS and vanilla JS) | Phase 6 ✓ |
 | `cmd/waha` | The CLI; talks to the running daemon, or runs the service in-process | Phase 6 ✓ |
+| `internal/redact` | Removes credential-like text from errors before logs, the database, alerts and the API | Phase 7 ✓ |
 
 ## Data pipeline
 
@@ -89,7 +90,7 @@ master key ──HKDF-SHA256──▶ dedup · chunk-enc · shard-name · metada
 - **Shard names** = first 20 bytes of HMAC-SHA256(shard-name key, chunk id ‖ index), in hex. They're opaque, flat and deterministic, so re-uploading or rebuilding a shard is idempotent.
 - Key types redact themselves in `fmt` output (`MasterKey[redacted]`).
 
-**Rotation:** `Envelope.ChangePassphrase` and `RotateRecoveryKey` rewrap the master key, which is instant and touches no data. Rotating the master key itself means re-encrypting every chunk (*planned*, as a background job).
+**Rotation:** `waha key passphrase` and `waha key recovery` (or Settings → Security in the dashboard) rewrap the master key with `Envelope.ChangePassphrase` / `RotateRecoveryKey`. That is instant and touches no data: `Engine.RewrapKeys` saves the new envelope in the database, then rewrites `waha-envelope.v1` on every provider. Providers that were unreachable are reported and caught up by the next light check; recovery tries every distinct envelope copy. Rotating the master key itself (re-encrypting every chunk) is *not implemented*; see [threat-model.md](threat-model.md#key-changes).
 
 ## On-provider formats
 

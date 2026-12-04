@@ -161,6 +161,20 @@ func (c *Client) Repair(ctx context.Context) (engine.RepairResult, error) {
 	return v, c.do(ctx, http.MethodPost, "/api/v1/repair", map[string]any{}, &v)
 }
 
+// ChangePassphrase replaces the passphrase (the current one, or the
+// recovery key, authorizes it).
+func (c *Client) ChangePassphrase(ctx context.Context, current, newPassphrase string) (engine.RewrapResult, error) {
+	var v engine.RewrapResult
+	return v, c.do(ctx, http.MethodPost, "/api/v1/keys/passphrase", map[string]string{"Current": current, "New": newPassphrase}, &v)
+}
+
+// NewRecoveryKey replaces the recovery key and returns the new one.
+func (c *Client) NewRecoveryKey(ctx context.Context, current string) (string, engine.RewrapResult, error) {
+	var v KeyResult
+	err := c.do(ctx, http.MethodPost, "/api/v1/keys/recovery", map[string]string{"Current": current}, &v)
+	return v.RecoveryKey, v.RewrapResult, err
+}
+
 // ConfirmLogin records a web login.
 func (c *Client) ConfirmLogin(ctx context.Context, id string) error {
 	return c.do(ctx, http.MethodPost, "/api/v1/providers/"+url.PathEscape(id)+"/confirm-login", map[string]any{}, nil)

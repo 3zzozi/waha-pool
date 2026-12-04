@@ -73,7 +73,7 @@ Start with:  waha init      (or  waha ui  for the same setup in your browser)`,
 		newVersionCmd(),
 		newInitCmd(g), newRecoverCmd(g), newUnlockCmd(g),
 		newPutCmd(g), newGetCmd(g), newLsCmd(g), newRmCmd(g), newMkdirCmd(g), newMvCmd(g),
-		newStatusCmd(g), newScrubCmd(g), newRepairCmd(g), newDoctorCmd(g),
+		newStatusCmd(g), newScrubCmd(g), newRepairCmd(g), newDoctorCmd(g), newKeyCmd(g),
 		newAddCmd(g), newRmProviderCmd(g), newProviderCmd(g),
 		newDaemonCmd(g), newUICmd(g), newServeCmd(g), newServiceCmd(g),
 	)

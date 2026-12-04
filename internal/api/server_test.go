@@ -179,6 +179,24 @@ func TestCLIClientEndToEnd(t *testing.T) {
 	if strings.Contains(string(b), "client_secret") || strings.Contains(string(b), "token\":\"") {
 		t.Fatal("overview leaks secrets")
 	}
+	// Key changes need the current secret, and take effect at once.
+	const pass2 = "a brand new passphrase"
+	if _, err := c.ChangePassphrase(ctx, "not the passphrase at all", pass2); err == nil {
+		t.Fatal("a wrong current passphrase must be refused")
+	}
+	if res, err := c.ChangePassphrase(ctx, "correct horse battery staple", pass2); err != nil || len(res.Updated) != 3 || len(res.Pending) != 0 {
+		t.Fatalf("change passphrase: %+v %v", res, err)
+	}
+	if _, _, err := c.NewRecoveryKey(ctx, "correct horse battery staple"); err == nil {
+		t.Fatal("the old passphrase must stop working")
+	}
+	rk, _, err := c.NewRecoveryKey(ctx, pass2)
+	if err != nil || !strings.HasPrefix(rk, "WAHA-RK1-") {
+		t.Fatalf("new recovery key: %v", err)
+	}
+	if _, err := c.ChangePassphrase(ctx, rk, "and one more passphrase"); err != nil {
+		t.Fatalf("the new recovery key must authorize changes: %v", err)
+	}
 	if _, err := c.Remove(ctx, "/docs", true); err != nil {
 		t.Fatal(err)
 	}

@@ -17,6 +17,13 @@ go vet ./...
 go test ./...
 golangci-lint run ./...
 scripts/secret-scan.sh
+scripts/third-party-licenses.sh --check   # after changing dependencies, run it without --check
+```
+
+To try the dashboard without touching your keyring or real pool:
+
+```bash
+WAHA_UI_PREVIEW_DIR="$(mktemp -d)" go test ./internal/ui -run TestPreview -timeout 0 -v
 ```
 
 Fuzz targets live next to the parsers they test. `go test` runs their seed corpus. To fuzz for real, run one target at a time:
@@ -51,6 +58,15 @@ All scripts quote their paths and work from directories that contain spaces. Ple
 - **Pure Go.** New dependencies must build with `CGO_ENABLED=0`. Check the license (Apache-2.0-compatible) and record new provider SDKs in `docs/compliance.md`.
 - User-facing strings in the dashboard go in the translation files (English and Arabic).
 - Keep docs in sync with code in the same pull request.
+
+## Releasing (maintainers)
+
+1. Make sure `main` is green in CI and `THIRD_PARTY_LICENSES.md` is current.
+2. Tag and push: `git tag -s vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`.
+3. The `release` workflow runs the tests and the secret scan, then GoReleaser builds static binaries for Linux, macOS and Windows (amd64 and arm64) and uploads them, with `checksums.txt`, to a **draft** release.
+4. Download one archive, check its checksum, run `waha version`, and read the generated changelog. Then publish the draft by hand.
+
+To rehearse locally without publishing anything: `goreleaser release --snapshot --clean` (output goes to the ignored `dist/` folder).
 
 ## Commit messages
 

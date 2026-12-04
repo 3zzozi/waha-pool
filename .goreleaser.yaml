@@ -36,6 +36,7 @@ archives:
       - README.md
       - SECURITY.md
       - docs/*
+      - deploy/README.md
       - deploy/**/*
 
 checksum:

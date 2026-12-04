@@ -658,7 +658,50 @@
       h("section", { class: "card" }, h("h2", { text: t("settings.language") }), field("language", t("settings.language"), inputs.language)),
       h("p", { class: "muted", text: t("settings.restart") }),
       h("div", { class: "actions" }, h("button", { type: "submit", text: t("common.save") })), msg);
-    page(t("nav.settings"), form);
+    page(t("nav.settings"), form, securityCard());
+  }
+
+  // Passphrase change and new recovery key. Both need the current secret.
+  function securityCard() {
+    const pending = (res) => res && res.pending && Object.keys(res.pending).length
+      ? h("p", { class: "alert warning", text: t("keys.pending", Object.keys(res.pending).sort().join(", ")) }) : null;
+    const pw = (id, label, auto) => [h("label", { for: id, text: label }),
+      h("input", { type: "password", id, autocomplete: auto, required: true })];
+
+    const passMsg = h("div", { "aria-live": "polite" });
+    const passForm = h("form", { class: "stack", onsubmit: async (e) => {
+      e.preventDefault();
+      const [cur, p1, p2] = ["k-cur", "k-new", "k-new2"].map((id) => passForm.querySelector("#" + id));
+      if ([...p1.value].length < 12) { passMsg.replaceChildren(errorBox(new Error(t("setup.pass.short")))); return; }
+      if (p1.value !== p2.value) { passMsg.replaceChildren(errorBox(new Error(t("setup.pass.mismatch")))); return; }
+      try {
+        const res = await api("POST", "/api/v1/keys/passphrase", { Current: cur.value, New: p1.value });
+        cur.value = p1.value = p2.value = "";
+        passMsg.replaceChildren(h("p", { class: "badge ok", text: "✓ " + t("keys.changed") }), pending(res));
+        announce(t("keys.changed"));
+      } catch (err) { passMsg.replaceChildren(errorBox(err)); }
+    } }, pw("k-cur", t("keys.current"), "current-password"), pw("k-new", t("keys.newpass"), "new-password"),
+      pw("k-new2", t("keys.newpass.again"), "new-password"),
+      h("div", { class: "actions" }, h("button", { type: "submit", text: t("keys.change") })), passMsg);
+
+    const rkMsg = h("div", { "aria-live": "polite" });
+    const rkForm = h("form", { class: "stack", onsubmit: async (e) => {
+      e.preventDefault();
+      const cur = rkForm.querySelector("#k-rcur");
+      try {
+        const res = await api("POST", "/api/v1/keys/recovery", { Current: cur.value });
+        cur.value = "";
+        rkMsg.replaceChildren(h("p", { text: t("keys.newrk.done") }), h("div", { class: "rk", dir: "ltr" }, res.recovery_key),
+          h("div", { class: "actions" }, h("button", { type: "button", class: "secondary", text: t("setup.rk.copy"), onclick: async () => {
+            try { await navigator.clipboard.writeText(res.recovery_key); announce(t("common.done")); } catch (_) { /* select manually */ }
+          } })), pending(res));
+      } catch (err) { rkMsg.replaceChildren(errorBox(err)); }
+    } }, h("p", { class: "field-help", text: t("keys.newrk.help") }), pw("k-rcur", t("keys.current"), "current-password"),
+      h("div", { class: "actions" }, h("button", { type: "submit", class: "danger", text: t("keys.newrk") })), rkMsg);
+
+    return h("section", { class: "card stack", "aria-labelledby": "sec-title" },
+      h("h2", { id: "sec-title", text: t("settings.security") }), h("p", { class: "muted", text: t("settings.security.help") }),
+      h("h3", { text: t("keys.change") }), passForm, h("h3", { text: t("keys.newrk") }), rkForm);
   }
 
   // ---------- start ----------

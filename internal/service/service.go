@@ -519,17 +519,23 @@ func (s *Service) engineOptions(cfg *config.Config) (engine.Options, error) {
 
 // Unlock opens the pool with the passphrase or recovery key.
 func (s *Service) Unlock(ctx context.Context, secret string) error {
-	var unlock engine.Unlocker
+	unlock, err := unlockerFor(secret)
+	if err != nil {
+		return err
+	}
+	return s.open(ctx, unlock, true)
+}
+
+// unlockerFor accepts either the passphrase or the recovery key.
+func unlockerFor(secret string) (engine.Unlocker, error) {
 	if strings.HasPrefix(strings.ToUpper(strings.TrimSpace(secret)), "WAHA-RK1") {
 		rk, err := keys.ParseRecoveryKey(secret)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		unlock = engine.WithRecoveryKey(rk)
-	} else {
-		unlock = engine.WithPassphrase([]byte(secret))
+		return engine.WithRecoveryKey(rk), nil
 	}
-	return s.open(ctx, unlock, true)
+	return engine.WithPassphrase([]byte(secret)), nil
 }
 
 // UnlockUnattended opens the pool with the master key from the OS keyring,

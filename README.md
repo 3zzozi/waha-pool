@@ -43,7 +43,7 @@ waha get /docs ~/Restore/
 waha serve webdav              # mount the pool as a drive (127.0.0.1 only)
 ```
 
-Other commands: `ls`, `rm`, `mv`, `mkdir`, `scrub`, `repair`, `doctor`, `add`, `rm-provider`, `provider confirm-login`, `recover`, `unlock`, `daemon`, `ui`, `service install|uninstall`. Add `--json` for scripts.
+Other commands: `ls`, `rm`, `mv`, `mkdir`, `scrub`, `repair`, `doctor`, `add`, `rm-provider`, `provider confirm-login`, `key passphrase|recovery`, `recover`, `unlock`, `daemon`, `ui`, `service install|uninstall`. Add `--json` for scripts.
 
 ## Building
 

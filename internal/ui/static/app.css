@@ -85,10 +85,10 @@ h3 { font-size: 1rem; margin: 0 0 .5rem; }
 .badge.warn { color: var(--warn); border-color: currentColor; }
 .badge.bad { color: var(--bad); border-color: currentColor; }
 .badge.info { color: var(--muted); border-color: var(--border); }
-.alert { border-radius: var(--radius); padding: .85rem 1rem; border: 1px solid var(--border); background: var(--surface); border-inline-start-width: 5px; }
-.alert.critical { border-inline-start-color: var(--bad); background: var(--bad-soft); }
-.alert.warning { border-inline-start-color: var(--warn); background: var(--warn-soft); }
-.alert.info { border-inline-start-color: var(--accent); }
+.alert { border-radius: var(--radius); padding: .85rem 1rem; border: 1px solid var(--border); background: var(--surface); }
+.alert.critical { border-color: var(--bad); background: var(--bad-soft); }
+.alert.warning { border-color: var(--warn); background: var(--warn-soft); }
+.alert.info { background: var(--accent-soft); }
 .alert p { margin: .35rem 0 0; }
 .alert .explain { color: var(--muted); font-size: .9rem; }
 .notice { padding: .75rem 1rem; border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--border); }

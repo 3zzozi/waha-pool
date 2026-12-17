@@ -8,7 +8,7 @@ require (
 	github.com/klauspost/reedsolomon v1.14.2
 	github.com/restic/chunker v0.5.0
 	github.com/spf13/cobra v1.10.2
-	github.com/zalando/go-keyring v0.2.8
+	github.com/zalando/go-keyring v0.2.9
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/crypto v0.59.0
 	golang.org/x/net v0.63.0

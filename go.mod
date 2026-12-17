@@ -4,7 +4,7 @@ go 1.27.4
 
 require (
 	github.com/FilenCloudDienste/filen-sdk-go v0.0.42
-	github.com/klauspost/compress v1.20.5
+	github.com/klauspost/compress v1.21.0
 	github.com/klauspost/reedsolomon v1.14.2
 	github.com/restic/chunker v0.5.0
 	github.com/spf13/cobra v1.10.2

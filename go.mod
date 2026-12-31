@@ -6,7 +6,7 @@ require (
 	github.com/FilenCloudDienste/filen-sdk-go v0.0.42
 	github.com/klauspost/compress v1.20.5
 	github.com/klauspost/reedsolomon v1.14.2
-	github.com/restic/chunker v0.5.0
+	github.com/restic/chunker v0.6.0
 	github.com/spf13/cobra v1.10.2
 	github.com/zalando/go-keyring v0.2.8
 	go.yaml.in/yaml/v3 v3.0.6
